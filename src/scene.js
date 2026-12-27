@@ -36,7 +36,8 @@ export class Room {
   }
   dispose() { this.gl.setAnimationLoop(null); this.ro.disconnect(); this.off.abort(); this.fx.dispose(); this.scene.traverse(o => { o.geometry?.dispose(); [].concat(o.material || []).forEach(m => { m.map?.dispose(); m.dispose() }) }); this.gl.dispose() }
   resize() {
-    const p = this.canvas.parentElement, w = max(1, p.clientWidth), h = max(1, p.clientHeight)
+    // Never smaller than 64: the glow is drawn at up to 1/64 size, and a zero-sized picture is an error.
+    const p = this.canvas.parentElement, w = max(64, p?.clientWidth || 0), h = max(64, p?.clientHeight || 0)
     this.w = w; this.h = h; this.gl.setPixelRatio(this.quality); this.gl.setSize(w, h, false); this.fx.setPixelRatio(this.quality); this.fx.setSize(w, h)
     this.cam.aspect = w / h; this.cam.updateProjectionMatrix()
   }
