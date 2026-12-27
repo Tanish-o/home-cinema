@@ -1,0 +1,80 @@
+{
+  "name": "home-cinema",
+  "productName": "Home Cinema",
+  "version": "2.1.1",
+  "description": "Tune a home theatre receiver from a 3D room",
+  "author": "Home Cinema",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "postinstall": "node node_modules/electron/install.js",
+    "bundle": "esbuild src/app.jsx --bundle --minify --jsx=automatic --jsx-import-source=preact --outfile=ui/app.js",
+    "practice": "npm run bundle && node test/practice.js",
+    "test": "npm run bundle && node test/merge.mjs && node test/sharing.js && node test/controls.js",
+    "mac": "npm run bundle && electron-builder --mac dir --arm64 --publish never",
+    "win": "npm run bundle && electron-builder --win nsis --x64 --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "lucide-preact": "^1.96.0",
+    "playwright-core": "1.66.1",
+    "preact": "^11.3.0",
+    "three": "^0.188.0"
+  },
+  "build": {
+    "appId": "app.homecinema.desktop",
+    "productName": "Home Cinema",
+    "files": [
+      "main.js",
+      "preload.js",
+      "receiver.js",
+      "sync.js",
+      "ui/**",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "mac": {
+      "category": "public.app-category.utilities",
+      "icon": "build/icon.png",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "extendInfo": {
+        "NSLocalNetworkUsageDescription": "Home Cinema talks to your Marantz receiver on your home network.",
+        "NSMicrophoneUsageDescription": "Shows how your room sounds, live. Nothing is recorded."
+      }
+    },
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "artifactName": "Home-Cinema-Setup-${version}.${ext}",
+      "deleteAppDataOnUninstall": false
+    },
+    "electronLanguages": [
+      "en",
+      "en-US",
+      "en-GB"
+    ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Tanish-o",
+        "repo": "home-cinema"
+      }
+    ]
+  }
+}
