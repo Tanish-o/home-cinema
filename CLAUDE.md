@@ -7,7 +7,7 @@ A Windows and Mac app that controls a Marantz CINEMA 50 on the home network. Two
 1. **Never send anything to the real receiver while working on the app.** Someone may be watching a film. Use `npm run practice` and `npm test`, which only reach a pretend receiver on this computer.
 2. **Speaker Preset 2 is protected.** Nothing may change its sound unless the person has unlocked it in the app. Keep the lock on by default and keep its tests.
 3. **Keep the volume limit** (75 unless changed in Settings), and never send a volume jump the person didn't ask for.
-4. **This repository is public.** Never commit real presets, room measurements, `.avr` or `.ady` files, addresses, names or emails. Tests use the made-up data in `test/sample.js`.
+4. **This repository is public.** The owner chose to include the five original presets (`src/originals.json`); don't rename or change them unless asked. Never commit other presets, room measurements, `.avr` or `.ady` files, addresses, names or emails. Tests use the made-up room in `test/sample.js`.
 5. **Preset sharing never overwrites or deletes** the other person's presets. The rules are in `src/merge.js`.
 6. Don't weaken the window's security settings, the content policy in `ui/index.html`, or the lists of allowed commands in `main.js` and `receiver.js`.
 7. Words in the app are short and plain, with no audio jargon. The look is dark with amber highlights, and blue-green for bass.
@@ -34,6 +34,7 @@ If the person only wants a different **sound**, they don't need code: they can c
 - `receiver.js`: the live line to the receiver (port 23) and its web pages (port 11080)
 - `sync.js`: finds the other computer at home and swaps presets. The Mac answers and the PC calls, because Windows blocks incoming connections.
 - `src/store.js`: the app's state, every sound change, undo, presets
+- `src/originals.json`: the presets every new install starts with
 - `src/models.js`: speakers, receiver message format. Levels are 50 for 0 dB, and `535` means 53.5.
 - `src/theatre.jsx` and `src/scene.js`: the 3D room. `src/tabs.jsx`: the other tabs. `src/parts.jsx`: sliders, faders, buttons.
 - `ui/style.css`: the look. `ui/app.js` is generated, so don't edit it.

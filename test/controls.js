@@ -26,10 +26,10 @@ run(async () => {
   const canvas = await p.locator('.theatre canvas').boundingBox(); await wait(1500); const tag = await p.locator('[aria-label="Open Subwoofer"]').boundingBox(); await p.mouse.click(tag.x + tag.width / 2, tag.y + tag.height + 24); await wait(400); ok('clicking a speaker in 3D opens it', (await p.locator('.panel h1').textContent().catch(() => '')) === 'Subwoofer'); await p.keyboard.press('Escape')
   // Presets on Preset 1
   await tab('Presets'); await wait(300); const card = n => p.locator('.preset', { has: p.locator(`h2:text-is("${n}")`) })
-  await card('Sample one').getByText('Use this').click(); await wait(2500); ok('Sample one shows Playing', await card('Sample one').getByText('Playing').count() === 1)
-  l = sent().slice(-60); ok('Sample one sent its sub level and centre crossover', l.includes('SSLEVSW 45'), l)
-  await p.click('footer >> text=Undo'); await wait(2500); ok('undo leaves Sample one', await card('Sample one').getByText('Playing').count() === 0 && sent().slice(-40).includes('SSLEVSW 49'))
-  await card('Sample two').getByText('Compare').click(); await wait(2000); ok('compare', sent().slice(-40).includes('SSLEVSW 47')); await card('Sample one').getByText('Back to mine').click(); await wait(2000); ok('compare back', sent().slice(-40).includes('SSLEVSW 49'))
+  await card('raja 1').getByText('Use this').click(); await wait(2500); ok('raja 1 shows Playing', await card('raja 1').getByText('Playing').count() === 1)
+  l = sent().slice(-60); ok('raja 1 sent its sub level and centre crossover', l.includes('SSLEVSW 45'), l)
+  await p.click('footer >> text=Undo'); await wait(2500); ok('undo leaves raja 1', await card('raja 1').getByText('Playing').count() === 0 && sent().slice(-40).includes('SSLEVSW 49'))
+  await card('Main').getByText('Compare').click(); await wait(2000); ok('compare', sent().slice(-40).includes('SSLEVSW 475')); await card('raja 1').getByText('Back to mine').click(); await wait(2000); ok('compare back', sent().slice(-40).includes('SSLEVSW 49'))
   await p.click('text=Save the current sound'); await p.fill('[aria-label="Preset name"]', 'Test one'); await p.click('dialog >> text=Save >> nth=-1'); await wait(400)
   const saved = () => JSON.parse(fs.readFileSync(data + '/presets.json')).map(x => x.name); ok('save preset to disk', saved()[0] === 'Test one', saved())
   const file = path.join(folder, 'x.homecinema'); await a.evaluate(({ dialog }, f) => { dialog.showSaveDialog = async () => ({ filePath: f }); dialog.showOpenDialog = async () => ({ filePaths: [f] }) }, file)
@@ -37,7 +37,7 @@ run(async () => {
   for (let i = 0; i < 2; i++) { await card('Test one').first().getByLabel('More for').click(); await p.click('text=Delete…'); await p.click('dialog >> text="Delete"'); await wait(300) } ok('delete asks, then removes', !saved().includes('Test one') && saved().length === 3, saved())
   // Preset 2 stays locked
   await p.click('.right >> [role=radio] >> nth=1'); await p.waitForSelector('.banner', { timeout: 6000 }); await wait(1500)
-  l = await since(async () => { await card('Sample one').getByText('Use this').click(); await wait(300) }); ok('Preset 2 refuses a preset', l.length === 0 && (await toast()).includes('protected'), l)
+  l = await since(async () => { await card('raja 1').getByText('Use this').click(); await wait(300) }); ok('Preset 2 refuses a preset', l.length === 0 && (await toast()).includes('protected'), l)
   await tab('All controls'); await wait(300); l = await since(async () => { await p.focus('.fader[aria-label="Subwoofer"]'); await p.keyboard.press('ArrowUp'); await p.click('.choice >> text=Crisp') }); ok('Preset 2 refuses levels and room correction', l.length === 0, l); await shot('locked')
   await p.click('.right >> [role=radio] >> nth=0'); await wait(2500)
   // Microphone, with a made-up signal

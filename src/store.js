@@ -1,5 +1,7 @@
 import { speakers, by, parse, command, query, number, encode, setRoom, eqBands } from './models.js'
-import { merge, offer, key } from './merge.js'
+import { merge, offer, key, firstTime } from './merge.js'
+import originals from './originals.json'
+const library = originals.filter(p => p.builtIn)
 const hc = window.hc
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
@@ -28,8 +30,7 @@ function cleanRoom(d) {
   const sp = d?.room?.speakers; if (!sp || typeof sp !== 'object') return null
   const num = n => typeof n === 'number' && isFinite(n), list = a => Array.isArray(a) && a.length < 500 && a.every(num), out = {}
   for (const [k, e] of Object.entries(sp)) if (by[k] && num(e?.distance) && num(e.level) && list(e.hz) && list(e.db) && e.hz.length === e.db.length) out[k] = { distance: e.distance, level: e.level, crossover: num(e.crossover) ? e.crossover : undefined, hz: e.hz, db: e.db }
-  const library = (Array.isArray(d.library) ? d.library : []).slice(0, 10).map((p, i) => cleanPreset(p, 'builtin-' + i)).filter(Boolean).map(p => ({ ...p, builtIn: true }))
-  return { room: { speakers: out }, library }
+  return { room: { speakers: out } }
 }
 
 class Store {
@@ -47,8 +48,8 @@ class Store {
     Object.assign(this.prefs, b.prefs); this.mac = b.mac; this.version = b.version
     this.host = b.hostOverride || this.prefs.host
     this.prefs.device ||= crypto.randomUUID(); this.prefs.me ||= b.user.charAt(0).toUpperCase() + b.user.slice(1)
-    this.presets = [...b.presets]; if (b.room) this.#useRoom(b.room)
-    this.ready = true; hc.onPeer(m => this.#fromPeer(m)); this.#remember(); hc.savePrefs(this.prefs); this.#offer()
+    this.presets = [...firstTime(b.presets, this.prefs.seen, originals), ...b.presets, ...library]; if (b.room) this.#useRoom(b.room)
+    this.ready = true; hc.onPeer(m => this.#fromPeer(m)); this.#remember(); hc.savePrefs(this.prefs); if (this.presets.length > b.presets.length + library.length) this.#persist(); else this.#offer()
     hc.onLine(l => this.receive(l)); hc.onState(up => this.#linkChanged(up)); hc.onBusy(t => { this.busy = t; this.changed() }); hc.onUpdate(v => { this.update = v; this.changed() })
     hc.onMenu(m => m === 'undo' ? (document.activeElement?.tagName === 'INPUT' ? document.execCommand('undo') : this.undo()) : m === 'mute' ? this.set('MU', this.muted ? 'OFF' : 'ON') : this.setVolume(this.volume + (m === 'up' ? 0.5 : -0.5)))
     hc.start(this.host); setInterval(() => this.#poll(), 6000); this.changed()
@@ -265,7 +266,7 @@ class Store {
   /** Every version this computer has ever had, so deleted presets and older versions never come back. */
   #remember() { this.prefs.seen = [...new Set([...this.prefs.seen, ...this.presets.filter(p => !p.builtIn).map(key)])].slice(-2000) }
   #offer() { hc.offer(this.prefs.share ? { device: this.prefs.device, name: this.prefs.me, presets: offer(this.presets), room: this.roomData } : null) }
-  #useRoom(r) { this.roomData = r; setRoom(r.room); this.presets = [...this.presets.filter(p => !p.builtIn), ...r.library]; this.roomKey++ }
+  #useRoom(r) { this.roomData = r; setRoom(r.room); this.roomKey++ }
   #fromPeer(m) {
     if (!this.prefs.share || !m || !Array.isArray(m.presets) || m.device === this.prefs.device) return
     const who = String(m.name || 'the other computer').slice(0, 24); this.peer = { name: who, at: Date.now() }

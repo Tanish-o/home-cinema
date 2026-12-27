@@ -26,3 +26,5 @@ export function merge(mine, seenList, theirs, who, newId) {
 }
 /** What this computer offers. Copies of the other person's edits aren't sent back to them. */
 export const offer = presets => presets.filter(p => !p.builtIn && !p.from).map(({ id, name, icon, note, created, tuning }) => ({ id, name, icon, note, created, tuning }))
+/** The original presets this computer has never had. Ones that were deleted or changed here are left alone. */
+export const firstTime = (mine, seenList, originals) => originals.filter(o => !o.builtIn && !mine.some(p => p.id === o.id) && !seenList.some(k => k.startsWith(o.id.slice(0, 36) + ':')))
