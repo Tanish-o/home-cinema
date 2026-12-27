@@ -16,15 +16,17 @@ A Windows and Mac app that controls a Marantz CINEMA 50 on the home network. Two
 
 Needs Node 24 and Git, plus the GitHub command line (`gh`), signed in to the person's own account.
 
-1. First time: `gh repo fork Tanish-o/home-cinema --clone`, then `npm ci` inside it. Later: `gh repo sync --source Tanish-o/home-cinema` and `git pull` on `main` before starting.
-2. Make a branch, then make the change.
-3. Try it with `npm run practice`, and look at the screen you changed.
-4. Run `npm test`. Add a check for new behaviour in `test/controls.js` or `test/sharing.js`. Screenshots land in `test/output/`.
-5. Raise `version` with `npm version patch --no-git-tag-version` (`minor` for a new feature). Without a new version number, nobody gets the update.
-6. Commit using GitHub's private email address, not a real one, then push the branch and open a pull request: `gh pr create --repo Tanish-o/home-cinema`. Describe what will look or sound different.
-7. GitHub tests it on Windows. If a check fails, fix it. The owner then approves by merging. Don't publish releases by hand.
+Both people work directly on `main`. There is no approval step, so the tests matter: a change with a new version number goes to everyone.
 
-After merging, GitHub builds the installer and publishes it. Windows copies update themselves when the app closes. The Mac copy is built with `npm run mac` on the owner's Mac.
+1. First time: `gh repo clone Tanish-o/home-cinema`, then `npm ci` inside it. If the account can't push, the person needs to accept the invitation at https://github.com/Tanish-o/home-cinema/invitations. Set this folder's Git email to the account's private one: `git config user.email "<id>+<login>@users.noreply.github.com"` (`gh api user` shows both).
+2. Before every change: `git pull --rebase`, so you start from the other person's latest work.
+3. Make the change. Try it with `npm run practice`, and look at the screen you changed.
+4. Run `npm test`. Add a check for new behaviour in `test/controls.js` or `test/sharing.js`. Screenshots land in `test/output/`. Don't send a change that fails.
+5. Raise `version` with `npm version patch --no-git-tag-version` (`minor` for a new feature). Without a new version number, nobody gets the update.
+6. Commit with a message that says in plain words what will look or sound different, because the other person reads it when they pull. Then `git pull --rebase` and `git push`. If both people changed the same thing, keep both intentions or ask. Never force-push, and never undo the other person's work without asking.
+7. GitHub tests it on Windows, then publishes it if the version is new. If the tests fail, nothing is published: fix it and push again. Don't publish releases by hand.
+
+Windows copies update themselves when the app closes. On the owner's Mac, `npm run pull` gets the changes, lists them and rebuilds the app.
 
 If the person only wants a different **sound**, they don't need code: they can change it in the app and save a preset, which is shared automatically at home.
 

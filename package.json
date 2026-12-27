@@ -12,7 +12,8 @@
     "practice": "npm run bundle && node test/practice.js",
     "test": "npm run bundle && node test/merge.mjs && node test/sharing.js && node test/controls.js",
     "mac": "npm run bundle && electron-builder --mac dir --arm64 --publish never",
-    "win": "npm run bundle && electron-builder --win nsis --x64 --publish never"
+    "win": "npm run bundle && electron-builder --win nsis --x64 --publish never",
+    "pull": "node pull.js"
   },
   "dependencies": {
     "electron-updater": "^6.8.11"

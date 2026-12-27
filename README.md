@@ -11,7 +11,7 @@ The Windows app updates itself. It comes with five presets. New ones you save ar
 
 ## Changing the app
 
-Open this project in Claude Code and say what you want changed. `CLAUDE.md` tells Claude how to test it safely and send it for approval. Every change is tested on Windows and approved by the owner before it is published.
+Open this project in Claude Code and say what you want changed. `CLAUDE.md` tells Claude how to test it safely and send it. Every change is tested on Windows before it is published.
 
 By hand: Node 24, `npm ci`, `npm run practice` to try it with a pretend receiver, and `npm test`.
 
