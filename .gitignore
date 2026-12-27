@@ -1,0 +1,11 @@
+node_modules/
+dist/
+private/
+test/output/
+ui/app.js
+.DS_Store
+*.homecinema
+*.avr
+*.ady
+presets.json
+room.json

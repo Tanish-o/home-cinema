@@ -1,0 +1,27 @@
+const { _electron } = require('playwright-core'), { spawn } = require('child_process'), fs = require('fs'), path = require('path')
+const root = path.join(__dirname, '..'), out = path.join(__dirname, 'output')
+exports.out = out
+/** Starts the pretend receiver. `sent()` lists everything the app has told it. */
+exports.receiver = async () => {
+  const log = [], go = () => new Promise((ok, no) => {
+    const c = spawn(process.execPath, [path.join(__dirname, 'receiver.js')], { stdio: ['ignore', 'pipe', 'inherit'] })
+    c.once('exit', n => no(new Error(`The pretend receiver stopped (${n}). Is something else using port 23 or 11080?`)))
+    c.stdout.setEncoding('utf8').on('data', d => { for (const l of d.split('\n')) if (l === '-- ready') ok(c); else if (l) log.push(l) })
+  })
+  const r = { sent: () => log, child: await go(), stop: () => r.child.kill(), start: async () => { r.child = await go() } }
+  process.on('exit', () => r.child.kill()); return r
+}
+/** Opens the app on a throwaway data folder. It can only ever reach the pretend receiver. */
+exports.open = async ({ dir = 'data', empty, extra } = {}) => {
+  const data = path.join(out, dir), bin = process.env.APP_UNDER_TEST, sample = require('./sample')
+  fs.rmSync(data, { recursive: true, force: true }); fs.mkdirSync(data, { recursive: true })
+  if (!empty) { fs.writeFileSync(path.join(data, 'presets.json'), JSON.stringify(sample.presets)); fs.writeFileSync(path.join(data, 'room.json'), JSON.stringify(sample.room)) }
+  const a = await _electron.launch({ executablePath: bin || require('electron'), args: bin ? [] : [root], env: { ...process.env, HOMECINEMA_DATA: data, HOMECINEMA_HOST: '127.0.0.1', HOMECINEMA_SYNC: '48950', ...extra } })
+  const p = await a.firstWindow(), errs = []
+  p.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver|swiftshader/i.test(m.text())) errs.push(m.text().slice(0, 300)) }); p.on('pageerror', e => errs.push('PAGE ' + e.message))
+  await p.waitForSelector('.who i.ok', { timeout: 30000 }); await p.waitForTimeout(1500)
+  return { a, p, errs, data, shot: n => p.screenshot({ path: path.join(out, n + '.png') }) }
+}
+/** Counts checks and sets the result of the whole script. */
+exports.checks = () => { const c = { bad: 0, ok(n, good, x = '') { if (!good) c.bad++; console.log(good ? 'ok  ' : 'FAIL', n, good ? '' : x) }, end(errs) { c.ok('no errors in the app', !errs.length, errs); console.log(c.bad ? `${c.bad} FAILED` : 'ALL PASSED'); process.exitCode = c.bad ? 1 : 0 } }; return c }
+exports.run = f => f().then(() => process.exit(), e => { console.log('FAIL crashed:', e.message.slice(0, 700)); process.exit(1) })

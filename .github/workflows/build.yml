@@ -1,0 +1,85 @@
+name: Test and publish
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+jobs:
+  windows:
+    name: Test on Windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - name: A changed app needs a new version number
+        if: github.event_name == 'pull_request'
+        env: { GH_TOKEN: '${{ github.token }}', PR: '${{ github.event.number }}' }
+        run: |
+          gh pr diff "$PR" --name-only -R "$GITHUB_REPOSITORY" | grep -qE '^(main|preload|receiver|sync)\.js$|^(src|ui|build)/|^package' || exit 0
+          V=$(node -p "require('./package.json').version")
+          if gh release view "v$V" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "::error::Version $V is already published. Run: npm version patch --no-git-tag-version"; exit 1; fi
+      - run: npm ci
+      - name: Test the app
+        run: npm test
+      - name: Build the installer
+        run: npm run win
+      - name: Install it and test the installed app
+        run: |
+          powershell -NoProfile -Command "Start-Process (Get-Item dist/Home-Cinema-Setup-*.exe).FullName -ArgumentList '/S' -Wait"
+          APP=$(find "$(cygpath "$LOCALAPPDATA")/Programs" -name "Home Cinema.exe" | head -1); echo "installed at: $APP"
+          APP_UNDER_TEST=$(cygpath -w "$APP") node test/controls.js
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: screenshots, path: test/output/*.png, retention-days: 7 }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer
+          path: |
+            dist/Home-Cinema-Setup-*.exe
+            dist/Home-Cinema-Setup-*.exe.blockmap
+            dist/latest.yml
+          retention-days: 7
+  publish:
+    name: Publish if the version is new
+    needs: windows
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions: { contents: write, actions: read }
+    outputs: { version: '${{ steps.go.outputs.version }}', before: '${{ steps.go.outputs.before }}' }
+    env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+    steps:
+      - id: go
+        run: |
+          gh run download "$GITHUB_RUN_ID" -n installer -D out
+          V=$(sed -n 's/^version: //p' out/latest.yml)
+          if gh release view "v$V" >/dev/null 2>&1; then echo "Version $V is already published. Nothing to do."; exit 0; fi
+          BEFORE=$(gh release view --json tagName -q .tagName || true)
+          gh release create "v$V" out/* --draft --target "$GITHUB_SHA" --title "Home Cinema $V" --generate-notes
+          gh release edit "v$V" --draft=false --latest
+          echo "version=$V" >> "$GITHUB_OUTPUT"; echo "before=$BEFORE" >> "$GITHUB_OUTPUT"
+  update:
+    name: Check an older copy updates itself
+    needs: publish
+    if: needs.publish.outputs.version != '' && needs.publish.outputs.before != ''
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - env: { GH_TOKEN: '${{ github.token }}', BEFORE: '${{ needs.publish.outputs.before }}', WANT: '${{ needs.publish.outputs.version }}' }
+        run: |
+          npm ci --ignore-scripts
+          gh release download "$BEFORE" -R "$GITHUB_REPOSITORY" -p '*.exe' -D old
+          powershell -NoProfile -Command "Start-Process (Get-Item old/*.exe).FullName -ArgumentList '/S' -Wait"
+          APP=$(find "$(cygpath "$LOCALAPPDATA")/Programs" -name "Home Cinema.exe" | head -1)
+          APP_UNDER_TEST=$(cygpath -w "$APP") node test/update.js "$WANT"
