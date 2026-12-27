@@ -3,8 +3,10 @@ import { useState, useEffect } from 'preact/hooks'
 import { store } from './store.js'
 import { Theatre } from './theatre.jsx'
 import { AllControls, Live, Presets } from './tabs.jsx'
+import { Clarity } from './clarity.jsx'
+import { Seats } from './seats.jsx'
 import { Icon, Pill, Dial, Choice, Switch, Modal } from './parts.jsx'
-const tabs = [['theatre', 'Theatre', 'sofa'], ['all', 'All controls', 'sliders'], ['live', 'Live', 'wave'], ['presets', 'Presets', 'layers']]
+const tabs = [['theatre', 'Theatre', 'cube'], ['seats', 'Seats', 'sofa'], ['clarity', 'Clarity', 'voice'], ['all', 'All controls', 'sliders'], ['live', 'Live', 'wave'], ['presets', 'Presets', 'layers']]
 const inputs = ['MPLAY', 'BD', 'GAME1', 'SAT/CBL', 'TV', 'AUX1', 'AUX2', 'CD', 'PHONO', 'TUNER', 'NET', 'BT']
 
 function SettingsSheet({ close }) {
@@ -30,7 +32,7 @@ function App() {
       <div class="right"><span>Speaker preset</span><Choice options={[['1', '1'], ['2', '2']]} value={store.preset} change={v => store.selectPreset(v)} /><button class="round" aria-label="Settings" title="Settings" onClick={() => setSettings(true)}><Icon n="gear" size={17} /></button></div></header>
     {store.preset2Locked && <div class="banner"><Icon n="lock" size={14} /><span>Preset 2 is protected, so its sound can't be changed by accident.</span><button class="plain" onClick={() => store.pref('protect2', false)}>Unlock</button></div>}
     {store.update && <div class="banner"><Icon n="ok" size={14} /><span>A new version is ready. It installs when you close the app.</span><button class="plain" onClick={() => window.hc.installUpdate()}>Restart now</button></div>}
-    <main>{tab === 'theatre' ? <Theatre key={store.roomKey} /> : tab === 'all' ? <AllControls /> : tab === 'live' ? <Live /> : <Presets />}
+    <main>{tab === 'theatre' ? <Theatre key={store.roomKey} /> : tab === 'seats' ? <Seats /> : tab === 'clarity' ? <Clarity /> : tab === 'all' ? <AllControls /> : tab === 'live' ? <Live /> : <Presets />}
       {!store.connected && <div class="offline"><div class="glass"><Icon n="off" size={42} /><h1>{store.everConnected ? 'Lost the receiver' : 'Looking for your Marantz…'}</h1><p>Check that the receiver is plugged in and on the same Wi-Fi as this computer. If you're asked whether to allow the app on your network, choose Allow.</p><div><Pill strong icon="retry" text="Try again" onClick={() => store.reconnect()} /><Pill icon="network" text="Change address" onClick={() => setSettings(true)} /></div></div></div>}</main>
     <footer inert={!store.connected}>
       <button class={'round big' + (on ? ' lit' : '')} aria-label="Power" title="Turn the receiver on or off" onClick={() => store.set('PW', on ? 'STANDBY' : 'ON')}><Icon n="power" size={18} /></button>

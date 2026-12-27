@@ -3,7 +3,7 @@
 export const same = (a, b) => key({ id: '', tuning: a }) === key({ id: '', tuning: b })
 /** One exact version of one preset. */
 export function key(p) {
-  const v = p.tuning.values, s = p.id + '|' + Object.keys(v).sort().map(k => k + '=' + v[k]).join(';') + '|' + (p.tuning.eq ? JSON.stringify(Object.entries(p.tuning.eq).sort(([a], [b]) => a < b ? -1 : 1)) : '')
+  const v = p.tuning.values, s = p.id + '|' + Object.keys(v).sort().map(k => k + '=' + v[k]).join(';') + '|' + (p.tuning.eq ? JSON.stringify(Object.entries(p.tuning.eq).sort(([a], [b]) => a < b ? -1 : 1)) : '') + (p.tuning.mode ? '|' + p.tuning.mode : '')
   let a = 0x811c9dc5, b = 5381
   for (let i = 0; i < s.length; i++) { a = Math.imul(a ^ s.charCodeAt(i), 0x01000193); b = (Math.imul(b, 33) + s.charCodeAt(i)) | 0 }
   return p.id.slice(0, 36) + ':' + (a >>> 0).toString(36) + (b >>> 0).toString(36)

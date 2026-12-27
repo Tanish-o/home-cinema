@@ -39,5 +39,6 @@ If the person only wants a different **sound**, they don't need code: they can c
 - `src/originals.json`: the presets every new install starts with
 - `src/models.js`: speakers, receiver message format. Levels are 50 for 0 dB, and `535` means 53.5.
 - `src/theatre.jsx` and `src/scene.js`: the 3D room. `src/tabs.jsx`: the other tabs. `src/parts.jsx`: sliders, faders, buttons.
+- `src/seats.js` and `src/seats.jsx`: balance for the seats in use. `src/clarity.jsx` and `src/eq.jsx`: tone. `audyssey.js`: reads `.ady` files.
 - `ui/style.css`: the look. `ui/app.js` is generated, so don't edit it.
 - `test/receiver.js`: the pretend receiver

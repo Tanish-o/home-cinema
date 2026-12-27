@@ -48,9 +48,9 @@ export function Fader({ value, min, max, nudge = 0.5, change, label, text, marks
   return <div class={'fader ' + cls + (held ? ' held' : '') + (teal ? ' teal' : '')} role="slider" tabIndex={0} aria-orientation="vertical" aria-label={label} aria-valuemin={min} aria-valuemax={max} aria-valuenow={value} aria-valuetext={text} {...drag(from, setHeld)} onDblClick={() => change(0)} onKeyDown={keys(value, min, max, nudge, change)}>
     <span class="rail" />{marks?.map(m => <span key={m} class={'mark' + (m ? '' : ' mid')} style={{ top: pos(m) + '%' }} />)}<span class="fill" style={{ top: Math.min(y, z) + '%', height: Math.abs(y - z) + '%' }} /><span class="knob" style={{ top: y + '%' }} /></div>
 }
-export function Modal({ title, children, close }) {
+export function Modal({ title, children, close, wide }) {
   const ref = useRef()
   useEffect(() => { const d = ref.current; d.showModal(); const c = e => { e.preventDefault(); close() }; d.addEventListener('cancel', c); return () => { d.removeEventListener('cancel', c); d.close() } }, [])
-  return <dialog ref={ref} onClick={e => e.target === ref.current && close()} onKeyDown={e => e.stopPropagation()}><div class="sheet"><h1>{title}</h1>{children}</div></dialog>
+  return <dialog ref={ref} onClick={e => e.target === ref.current && close()} onKeyDown={e => e.stopPropagation()}><div class={'sheet' + (wide ? ' wide' : '')}><h1>{title}</h1>{children}</div></dialog>
 }
 export const Ask = ({ title, text, yes, act, close, danger }) => <Modal title={title} close={close}><p>{text}</p><div class="ends"><button class="plain" onClick={close}>Cancel</button><button class={'plain go' + (danger ? ' danger' : '')} onClick={() => { close(); act() }}>{yes}</button></div></Modal>

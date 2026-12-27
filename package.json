@@ -1,7 +1,7 @@
 {
   "name": "home-cinema",
   "productName": "Home Cinema",
-  "version": "2.1.1",
+  "version": "2.6.0",
   "description": "Tune a home theatre receiver from a 3D room",
   "author": "Home Cinema",
   "private": true,
@@ -10,7 +10,7 @@
     "postinstall": "node node_modules/electron/install.js",
     "bundle": "esbuild src/app.jsx --bundle --minify --jsx=automatic --jsx-import-source=preact --outfile=ui/app.js",
     "practice": "npm run bundle && node test/practice.js",
-    "test": "npm run bundle && node test/merge.mjs && node test/sharing.js && node test/controls.js",
+    "test": "npm run bundle && node test/all.js",
     "mac": "npm run bundle && electron-builder --mac dir --arm64 --publish never",
     "win": "npm run bundle && electron-builder --win nsis --x64 --publish never",
     "pull": "node pull.js"
@@ -35,6 +35,7 @@
       "preload.js",
       "receiver.js",
       "sync.js",
+      "audyssey.js",
       "ui/**",
       "package.json"
     ],

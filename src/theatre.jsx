@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'preact/hooks'
 import { store } from './store.js'
-import { speakers, by, walk, positions, seat, crossovers, room, eqBands } from './models.js'
+import { speakers, by, walk, positions, seat, crossovers, room, eqBands, topPair } from './models.js'
 import { Room } from './scene.js'
 import { meter } from './meter.js'
 import { Icon, Pill, Switch, Dial, Pick, Fader, Ask } from './parts.jsx'
@@ -68,7 +68,7 @@ export function Theatre() {
 
 /** Small map of the room. Click a dot to fly there. */
 function Map({ go }) {
-  const at = (x, z) => [78 + x * 25, 78 + (z + 1.05) * 28], dot = s => { const p = at(positions[s.id][0], positions[s.id][2]); if (s.id === 'FHL' || s.id === 'TRL') p[0] -= 17; if (s.id === 'FHR' || s.id === 'TRR') p[0] += 17; return p }
+  const at = (x, z) => [78 + x * 25, 78 + (z + 1.05) * 28], dot = s => { const p = at(positions[s.id][0], positions[s.id][2]); const out = s.id.startsWith('FH') || (s.id.startsWith('TR') && topPair === 'TR') ? 17 : 0; p[0] += s.id.endsWith('L') ? -out : out; return p }
   const sel = store.selected, [sx, sy] = at(0, seat[2]), d = dot(sel)
   return <div class="map glass"><svg width="156" height="156" aria-hidden="true"><rect x="56" y="14" width="44" height="4" rx="2" fill="rgb(77 212 219 / .7)" /><line x1={d[0]} y1={d[1]} x2={sx} y2={sy} stroke="rgb(255 179 84 / .6)" stroke-width="1.5" stroke-dasharray="3 3" /></svg>
     <span class="seat" style={{ left: sx + 'px', top: sy + 'px' }}><Icon n="sofa" size={16} /></span>

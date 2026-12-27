@@ -3,6 +3,7 @@ const { app, BrowserWindow, ipcMain, dialog, shell, session, Menu, systemPrefere
 const fs = require('fs'), path = require('path'), os = require('os')
 const { ReceiverLink, web, fullBackup, discover } = require('./receiver')
 const { Sync } = require('./sync')
+const { readAudyssey } = require('./audyssey')
 
 const mac = process.platform === 'darwin'
 if (process.env.HOMECINEMA_DATA) app.setPath('userData', process.env.HOMECINEMA_DATA)
@@ -88,6 +89,13 @@ ipcMain.handle('file:export', async (_, p) => {
 ipcMain.handle('file:import', async () => {
   const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'Home Cinema preset', extensions: ['homecinema', 'json'] }] })
   return r.canceled ? null : { data: readJSON(r.filePaths[0]) }
+})
+ipcMain.handle('file:audyssey', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'Choose an Audyssey file', defaultPath: app.getPath('downloads'), properties: ['openFile'], filters: [{ name: 'Audyssey file', extensions: ['ady'] }] })
+  if (r.canceled) return null
+  const f = r.filePaths[0]; let data = null
+  try { if (fs.statSync(f).size < 128 * 1024 * 1024) data = readAudyssey(fs.readFileSync(f, 'utf8')) } catch {}
+  return { file: path.basename(f, path.extname(f)), data }
 })
 ipcMain.handle('file:backup', async () => {
   const r = await dialog.showSaveDialog(win, { defaultPath: `Marantz backup ${new Date().toISOString().slice(0, 10)}.avr` })

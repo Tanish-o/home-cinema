@@ -9,10 +9,36 @@ export const speakers = [
   S('SL', 'Surround Left', 'Surr L', side, 'SUA', 'SR', 8, 3, 4), S('SR', 'Surround Right', 'Surr R', side, 'SUA', 'SL', 4, 4, 5),
   S('SBL', 'Back Left', 'Back L', behind, 'SBK', 'SBR', 7, 5, 6), S('SBR', 'Back Right', 'Back R', behind, 'SBK', 'SBL', 5, 6, 7),
   S('FHL', 'Front Height Left', 'Height L', high, 'FRH', 'FHR', 27, 10, 9), S('FHR', 'Front Height Right', 'Height R', high, 'FRH', 'FHL', 10, 11, 10),
-  S('TRL', 'Top Rear Left', 'Top L', top, 'TPR', 'TRR', 22, 16, 27), S('TRR', 'Top Rear Right', 'Top R', top, 'TPR', 'TRL', 15, 17, 28),
+  // The overhead pair. TRL and TRR are only the app's own names for it: setTop() points them at the pair the receiver really uses.
+  S('TRL', '', 'Top L', top, 'TPR', 'TRR'), S('TRR', '', 'Top R', top, 'TPR', 'TRL'),
   S('SW', 'Subwoofer', 'Sub', 'Plays the deep bass you feel in your chest.', null, null, 30, null, 3)
 ]
 export const by = Object.fromEntries(speakers.map(s => [s.id, s]))
+/** Where the overhead pair can be. The numbers are the receiver's own, left then right; angle is where it hangs in the 3D room. */
+const tops = {
+  TF: { name: 'Top Front', cross: 'TFR', tone: [25, 12], eq: [12, 13], active: [23, 24], angle: 45 },
+  TM: { name: 'Top Middle', cross: 'TPM', tone: [24, 13], eq: [14, 15], active: [25, 26], angle: 95 },
+  TR: { name: 'Top Rear', cross: 'TPR', tone: [22, 15], eq: [16, 17], active: [27, 28], angle: 135 }
+}
+export let topPair
+export const topName = () => tops[topPair].name
+export function setTop(t) {
+  if (!tops[t]) t = 'TM'
+  if (t === topPair) return false
+  topPair = t; const p = tops[t]
+  ;['L', 'R'].forEach((side, i) => Object.assign(by['TR' + side], { name: `${p.name} ${i ? 'Right' : 'Left'}`, short: `${p.name.replace('Middle', 'Mid')} ${side}`, level: 'SSLEV' + t + side, dist: 'SSSDE' + t + side, cross: 'SSCFR' + p.cross, tone: p.tone[i], eq: p.eq[i], active: p.active[i] }))
+  setRoom(); return true
+}
+export const topKeys = Object.entries(tops).flatMap(([t, p]) => ['SSLEV' + t + 'L', 'SSLEV' + t + 'R', 'SSSDE' + t + 'L', 'SSSDE' + t + 'R', 'SSCFR' + p.cross])
+/** Moves overhead settings saved for one position to the pair this receiver uses. Settings already saved for that pair win. */
+export function fitTop(values) {
+  const out = {}, own = {}
+  for (const [k, v] of Object.entries(values)) {
+    const m = /^(SSLEV|SSSDE)T[FMR]([LR])$/.exec(k), to = m ? m[1] + topPair + m[2] : topKeys.includes(k) ? 'SSCFR' + tops[topPair].cross : k
+    if (to === k) own[k] = v; else out[to] = v
+  }
+  return { ...out, ...own }
+}
 export const walk = ['C', 'FR', 'FHR', 'SR', 'TRR', 'SBR', 'SBL', 'TRL', 'SL', 'FHL', 'FL', 'SW']
 export const crossovers = [40, 60, 70, 80, 90, 100, 110, 120, 150, 180, 200, 250]
 export const eqBands = ['63Hz', '125Hz', '250Hz', '500Hz', '1kHz', '2kHz', '4kHz', '8kHz', '16kHz']
@@ -29,10 +55,10 @@ export function setRoom(r) {
   positions = {
   FL: at('FL', -35, 0, 0.62, 3), FR: at('FR', 35, 0, 0.62, 3), C: at('C', 0, 0.30, 0.42, 2.7), SW: [-1.0, 0, -2.75],
   SL: at('SL', -100, 1.05, 1.05, 2.5), SR: at('SR', 100, 1.05, 1.05, 2.5), SBL: at('SBL', -145, 1.05, 1.05, 1.4), SBR: at('SBR', 145, 1.05, 1.05, 1.4),
-  FHL: at('FHL', -33, 2.45, 2.45, 3.5), FHR: at('FHR', 33, 2.45, 2.45, 3.5), TRL: at('TRL', -135, 2.7, 2.7, 2.4), TRR: at('TRR', 135, 2.7, 2.7, 2.4)
+  FHL: at('FHL', -33, 2.45, 2.45, 3.5), FHR: at('FHR', 33, 2.45, 2.45, 3.5), TRL: at('TRL', -tops[topPair].angle, 2.7, 2.7, 2.4), TRR: at('TRR', tops[topPair].angle, 2.7, 2.7, 2.4)
 }
 }
-setRoom()
+setTop('TM')
 
 // Splits receiver messages such as "SSLEVFL 535" into a key and a value, and back again.
 const glued = ['PSMULTEQ:', 'PSCINEMA EQ.', 'VSMONI', 'SPPR', 'MVMAX', 'MV', 'MU', 'PW', 'ZM', 'SI', 'MS', 'ECO', 'SLP']

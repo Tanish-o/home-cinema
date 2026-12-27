@@ -154,6 +154,24 @@
   "icon": "star.fill"
  },
  {
+  "id": "builtin-stereo21",
+  "name": "2.1 Music",
+  "icon": "music.note",
+  "note": "For tape, CD or vinyl: the two front speakers and the subwoofer.",
+  "created": 819763200,
+  "builtIn": true,
+  "tuning": {
+   "mode": "STEREO",
+   "values": {
+    "PSDYNEQ": "OFF",
+    "PSDYNVOL": "OFF",
+    "PSDEH": "OFF",
+    "PSDRC": "OFF",
+    "PSTONE CTRL": "OFF"
+   }
+  }
+ },
+ {
   "id": "builtin-0",
   "name": "Before I started",
   "icon": "clock.arrow.circlepath",

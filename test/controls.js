@@ -18,7 +18,8 @@ run(async () => {
   await tab('Theatre'); await wait(1500)
   l = await since(() => p.click('.fixes >> text=More bass')); ok('More bass', l.includes('SSLEVSW 49'), l)
   await p.click('[aria-label="Open Centre"]'); await wait(2600)
-  const b = await p.locator('.bead').boundingBox()
+  // Wait for the camera to arrive, however busy the graphics are: the light bar is shown and has stopped moving.
+  let b; for (let i = 0, last; i < 40; i++) { b = await p.locator('.bead').boundingBox(); const shown = await p.locator('.bead').evaluate(e => getComputedStyle(e).opacity === '1'); if (shown && last && Math.hypot(b.x - last.x, b.y - last.y) < 1.5) break; last = b; await wait(250) }
   l = await since(async () => { const x = b.x + b.width + 20, y = b.y + b.height / 2; await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x, y - 30, { steps: 4 }); await p.mouse.move(x, y - 60, { steps: 6 }); await p.mouse.up() }); ok('light bar drag raises Centre', l.some(x => /^SSLEVC 5\d+/.test(x)), l)
   ok('no jumps down', !l.some(x => /^SSLEVC 4/.test(x)), l)
   l = await since(() => p.click('text=Play a test sound')); ok('test sound', l.some(x => x.startsWith('WEB') && x.includes('type=20')), l); await p.click('text=Stop test sound')
