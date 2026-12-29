@@ -10,6 +10,10 @@ const perPreset = ['SSLEV', 'SSCFR', 'SSSDE', 'SSLFL', 'PSMULTEQ:', 'PSDYN', 'PS
 const isPerPreset = k => perPreset.some(p => k.startsWith(p))
 const startup = ['PW?', 'SPPR ?', 'MV?', 'MU?', 'SI?', 'MS?', 'SSFUN ?', 'SSLEV ?', 'SSCFR ?', 'SSSDE ?', 'SSLFL ?', 'PSMULTEQ: ?', 'PSDYNEQ ?', 'PSREFLEV ?', 'PSDYNVOL ?', 'PSLFC ?', 'PSCNTAMT ?', 'PSDEH ?', 'PSLOM ?', 'PSCINEMA EQ. ?', 'PSDRC ?', 'PSLFE ?', 'PSTONE CTRL ?', 'PSBAS ?', 'PSTRE ?',
   'PSSWR ?', 'PSGEQ ?', 'PSCES ?', 'PSSPV ?', 'PSDELAY ?', 'ECO?', 'SLP?', 'VSMONI ?', 'SYSDA ?', 'SYSMI ?', 'OPINFASP ?', 'OPSMLALL ?', 'CV?']
+/** Asked again and again, a few at a time: the receiver announces the volume to every app, but not most other settings another person changes. */
+const watched = ['SSLEV ?', 'PSTONE CTRL ?', 'PSBAS ?', 'PSTRE ?', 'MS?', 'PSMULTEQ: ?', 'PSGEQ ?', 'PSDYNVOL ?', 'SSSDE ?', 'PSDYNEQ ?', 'PSREFLEV ?', 'PSDEH ?', 'SPPR ?', 'SSCFR ?', 'SSLFL ?', 'PSDRC ?', 'SI?', 'PSLFC ?', 'PSCNTAMT ?', 'PSLOM ?', 'MU?', 'PSCINEMA EQ. ?', 'PSLFE ?', 'PSSWR ?', 'MV?', 'PSDELAY ?', 'ECO?', 'SLP?']
+/** Listening styles a preset may store. Auto plays music from two channels in stereo, and the receiver then calls it Stereo. */
+const plainModes = ['STEREO', 'AUTO']
 const snapshotKeys = () => [...speakers.flatMap(s => [s.level, s.dist]), ...new Set(speakers.map(s => s.cross).filter(Boolean)),
   'SSLFL', 'PSMULTEQ:', 'PSDYNEQ', 'PSREFLEV', 'PSDYNVOL', 'PSLFC', 'PSCNTAMT', 'PSGEQ', 'PSDEH', 'PSLOM', 'PSCINEMA EQ.', 'PSDRC', 'PSLFE', 'PSTONE CTRL', 'PSBAS', 'PSTRE']
 const tag = (t, x) => (new RegExp(`<${t}(?: [^>]*)?>([^<]*)</${t}>`).exec(x) || [])[1]
@@ -26,7 +30,7 @@ function cleanPreset(d, id) {
   const values = Object.fromEntries(Object.entries(vals).filter(([k, v]) => allowed.has(k) && typeof v === 'string' && /^[A-Z0-9.]{1,9}$/.test(v) && (!k.startsWith('SSLEV') || (number(v) >= 38 && number(v) <= 62))))
   if (!Object.keys(values).length) return null
   const eq = d.tuning.eq && Object.fromEntries(Object.entries(d.tuning.eq).filter(([k, c]) => by[k] && Array.isArray(c) && c.length === 9 && c.every(n => typeof n === 'number' && n >= -20 && n <= 6)))
-  return { id, name: d.name.slice(0, 60), icon: String(d.icon || 'star.fill').slice(0, 60), note: String(d.note || '').slice(0, 120), created: +d.created || 0, builtIn: false, tuning: { values, ...(eq && Object.keys(eq).length ? { eq } : {}), ...(d.tuning.mode === 'STEREO' ? { mode: 'STEREO' } : {}) } }
+  return { id, name: d.name.slice(0, 60), icon: String(d.icon || 'star.fill').slice(0, 60), note: String(d.note || '').slice(0, 120), created: +d.created || 0, builtIn: false, tuning: { values, ...(eq && Object.keys(eq).length ? { eq } : {}), ...(plainModes.includes(d.tuning.mode) ? { mode: d.tuning.mode } : {}) } }
 }
 function cleanRoom(d) {
   const sp = d?.room?.speakers; if (!sp || typeof sp !== 'object') return null
@@ -39,23 +43,23 @@ class Store {
   raw = {}; inputNames = {}; modeNames = new Set(); connected = false; everConnected = false
   video = { resolution: '–', hdr: '–', depth: '–' }; log = []; eq = {}; testing = null; backs = false
   ready = false; roomData = null; roomKey = 0; undoStack = []; compareHold = null; presets = []; selected = null; toast = null; busy = null; update = null; eqSwitching = false; audyssey = null
-  prefs = { host: 'Marantz-CINEMA-50.local', linkPairs: true, protect2: true, cap: 75, tab: 'theatre', share: true, seen: [], seats: {}, modeBefore: {}, used: null, room4: { gap: 0.9, mic: 'M' } }
-  #subs = new Set(); #pending = {}; #verify = {}; #eqWant = new Map(); #eqBusy = false; #seatTimer; #last = { label: '', at: 0 }; #lastPreset = null; #tone = 0; #queued = false; #tops = new Set()
+  prefs = { host: 'Marantz-CINEMA-50.local', linkPairs: true, protect2: true, cap: 75, tab: 'theatre', share: true, seen: [], seats: {}, modeBefore: {}, lent: null, used: null, usedOn: null, usedAt: null, edits: {}, defaults: {}, room4: { gap: 0.9, mic: 'M' } }
+  #subs = new Set(); #pending = {}; #verify = {}; #eqWant = new Map(); #eqBusy = false; #seatTimer; #last = { label: '', at: 0 }; #lastPreset = null; #tone = 0; #queued = false; #tops = new Set(); #next = 0; #others = 0; #eqAt = 0; #eqRead = 0
 
   subscribe(f) { this.#subs.add(f); return () => this.#subs.delete(f) }
   changed() { if (this.#queued) return; this.#queued = true; queueMicrotask(() => { this.#queued = false; this.#subs.forEach(f => f()) }) }
 
   async start() {
     const b = await hc.boot()
-    Object.assign(this.prefs, b.prefs)
+    Object.assign(this.prefs, b.prefs);
     setTop(this.prefs.top); this.mac = b.mac; this.version = b.version
     this.host = b.hostOverride || this.prefs.host
     this.prefs.device ||= crypto.randomUUID(); this.prefs.me ||= b.user.charAt(0).toUpperCase() + b.user.slice(1)
-    this.presets = [...firstTime(b.presets, this.prefs.seen, originals), ...b.presets, ...library]; if (b.room) this.#useRoom(b.room)
+    this.presets = [...firstTime(b.presets, this.prefs.seen, originals), ...b.presets, ...library.map(p => ({ ...p, tuning: cleanPreset({ ...p, tuning: this.prefs.edits[p.id] }, p.id)?.tuning || p.tuning }))]; if (b.room) this.#useRoom(b.room)
     this.ready = true; hc.onPeer(m => this.#fromPeer(m)); this.#remember(); hc.savePrefs(this.prefs); if (this.presets.length > b.presets.length + library.length) this.#persist(); else this.#offer()
     hc.onLine(l => this.receive(l)); hc.onState(up => this.#linkChanged(up)); hc.onBusy(t => { this.busy = t; this.changed() }); hc.onUpdate(v => { this.update = v; this.changed() })
     hc.onMenu(m => m === 'undo' ? (document.activeElement?.tagName === 'INPUT' ? document.execCommand('undo') : this.undo()) : m === 'mute' ? this.set('MU', this.muted ? 'OFF' : 'ON') : this.setVolume(this.volume + (m === 'up' ? 0.5 : -0.5)))
-    hc.start(this.host); setInterval(() => this.#poll(), 6000); this.changed()
+    hc.start(this.host); setInterval(() => this.#poll(), 6000); setInterval(() => this.#watch(), 1000); this.changed()
   }
   pref(k, v) { this.prefs[k] = v; hc.savePrefs(this.prefs); if (k === 'share' || k === 'me') this.#offer(); this.changed() }
   reconnect() { this.connected = false; hc.start(this.host); this.changed() }
@@ -81,6 +85,7 @@ class Store {
     if (this.raw[k] === v) return
     const old = this.raw[k]; this.raw[k] = v
     if (old !== undefined) this.#describe(k, v)
+    if (old !== undefined && !(Date.now() - this.#pending[k] < 4000) && (k === 'MS' || snapshotKeys().includes(k))) this.#others = Date.now()
     if (k === 'SPPR') {
       if (this.#lastPreset && this.#lastPreset !== v) { this.#pending = {}; this.eq = {}; this.compareHold = null; this.undoStack = []; this.refresh(); this.#poll() }
       this.#lastPreset = v
@@ -106,6 +111,25 @@ class Store {
     const f = this.log[0]
     if (f && f.icon === icon && Date.now() - f.time < 1500 && (icon === 'sliders' || icon === 'volume')) this.log.shift()
     this.log.unshift({ id: (this.log[0]?.id || 0) + 1, text, icon, time: Date.now() }); this.log.length = Math.min(60, this.log.length)
+  }
+  /** Keeps up with another person's app, the remote, or the receiver's own menus. Four short questions a second, and none while a control is being moved. */
+  #watch() {
+    if (!this.connected) return
+    const now = Date.now(), last = Math.max(0, ...Object.values(this.#pending)); if (now - last < 1200) return
+    for (let i = 0; i < 4; i++) hc.send(watched[this.#next++ % watched.length])
+    if (now - this.#eqRead > 6000) this.#rereadEQ()
+    if (this.#others && now - this.#others > 2500) { this.#others = 0; this.#follow() }
+  }
+  async #rereadEQ() {
+    this.#eqRead = Date.now(); if (!this.eqOn || this.eqSwitching) return
+    for (const id of Object.keys(this.eq)) { if (Date.now() - this.#eqAt < 1500) return; await this.loadEQ(by[id]) }
+    this.#eqRead = Date.now()
+  }
+  /** When someone else picked another preset, the highlight moves to it here too. */
+  #follow() {
+    const { used, usedOn } = this.prefs, mine = this.presets.find(p => p.id === used)
+    if (this.compareHold || !mine || usedOn !== this.preset || this.#fits(mine, true)) return
+    const p = this.#bestFit(true); if (p) { this.#use(p.id); this.#lend(null); this.#note(`“${p.name}” was chosen on another device`, 'layers'); this.changed() }
   }
   async #poll() {
     if (!this.connected) return
@@ -143,7 +167,7 @@ class Store {
     this.#last = { label, at: now }; this.compareHold = null
   }
   #fresh() { this.#last = { label: '', at: 0 } }
-  undo() { const u = this.undoStack.pop(); if (!u) return; this.#fresh(); if (this.#push(u.tuning)) { if (u.seat) this.#keepSeat(u.seat); if (u.mode) this.#backTo(u.mode); if ('used' in u) this.#use(u.used); this.say('Undid: ' + u.label) } this.changed() }
+  undo() { const u = this.undoStack.pop(); if (!u) return; this.#fresh(); if (this.#push(u.tuning)) { if (u.seat) this.#keepSeat(u.seat); if (u.mode) this.#backTo(u.mode); if (u.mark) { this.#remark(u.mark); this.#lend(u.lent) } this.say('Undid: ' + u.label) } this.changed() }
   snapshot() {
     const t = { values: {} }
     for (const k of snapshotKeys()) if (this.raw[k] !== undefined) t.values[k] = this.raw[k]
@@ -156,8 +180,10 @@ class Store {
     if (!this.connected) { this.say(offText); return false }
     if (this.locked && Object.keys(v).some(k => isPerPreset(k) && this.raw[k] !== v[k])) { this.say(this.lockMessage); return false }
     // The equaliser and room correction can't both be on, so switch the old one off first.
-    const first = v.PSGEQ === 'ON' ? ['PSMULTEQ:', 'PSGEQ'] : ['PSGEQ', 'PSMULTEQ:']
-    for (const k of [...first, ...Object.keys(v).filter(k => !first.includes(k)).sort()]) if (v[k] !== undefined) this.set(k, v[k])
+    const first = v.PSGEQ === 'ON' ? ['PSMULTEQ:', 'PSGEQ'] : ['PSGEQ', 'PSMULTEQ:'], last = []
+    // Bass and treble only move while Tone control is on, and that needs Dynamic EQ to be off.
+    if (v['PSTONE CTRL'] === 'ON') first.push('PSDYNEQ', 'PSTONE CTRL'); else last.push('PSTONE CTRL')
+    for (const k of [...first, ...Object.keys(v).filter(k => !first.includes(k) && !last.includes(k)).sort(), ...last]) if (v[k] !== undefined) this.set(k, v[k])
     if (v.PSGEQ === 'ON' && t.eq) (async () => {
       const p = this.preset
       await sleep(600); await hc.set('audio', 10, '<GraphicEQ><SpeakerSelection>2</SpeakerSelection></GraphicEQ>').catch(() => {})
@@ -216,7 +242,7 @@ class Store {
   }
   setRow(change) { this.pref('room4', { ...this.prefs.room4, ...change }); if (this.seatOn) this.setSeats({}, 'Row of seats') }
   /** The sound as it is now, without the seat change. This is what presets store. */
-  #ownSound() { const t = this.snapshot(); Object.assign(t.values, this.#plainValues()); if (this.#mode === 'STEREO') t.mode = 'STEREO'; return t }
+  #ownSound() { const t = this.snapshot(); Object.assign(t.values, this.#plainValues()); if (plainModes.includes(this.#mode)) t.mode = this.#mode; return t }
   /** Plays a preset with the seat change added on top. */
   #pushSeated(t) {
     if (!this.seatOn || !this.seatsReady) return this.#push(t)
@@ -250,16 +276,28 @@ class Store {
     if (this.preset !== n) this.say(`The receiver stayed on Preset ${this.preset}. Please try again.`)
     this.changed()
   }
-  // Listening style of a preset. Only Stereo is ever stored: every other style depends on the soundtrack that is playing.
+  // Listening style of a preset. Only Stereo and Auto are ever stored: every other style depends on the soundtrack that is playing.
   /** The style in the words the receiver takes as a command. It reports finer names, such as "DOLBY ATMOS", that it won't accept back. */
   get #mode() { const m = this.raw.MS || ''; return /NEURAL|DTS/.test(m) ? 'DTS SURROUND' : m.startsWith('DOLBY') ? 'DOLBY DIGITAL' : m.startsWith('AURO') ? 'AURO3D' : m }
-  #backTo(m) { if (m && m !== this.#mode) this.chooseMode(m); if (m !== 'STEREO') this.#noteMode(undefined) }
+  #backTo(m) { if (m && m !== this.#mode) this.chooseMode(m); if (!plainModes.includes(m)) this.#noteMode(undefined) }
   #noteMode(m) { this.prefs.modeBefore = { ...this.prefs.modeBefore, [this.raw.SI]: m }; hc.savePrefs(this.prefs) }
   /** A stereo preset switches to Stereo. The next ordinary preset on that input brings back the style from before, so films don't stay in stereo. */
   #useMode(mode) {
     const now = this.#mode, before = this.prefs.modeBefore[this.raw.SI]
-    if (mode) { if (now && now !== mode) { this.#noteMode(now); this.chooseMode(mode) } } else if (before && now === 'STEREO') this.#backTo(before)
+    if (mode) { if (now && !plainModes.includes(now)) this.#noteMode(now); if (now !== mode) this.chooseMode(mode) } else if (before && plainModes.includes(now)) this.#backTo(before)
   }
+  /** Plays a preset. Music presets change a few extras, such as tone, that a film preset may not mention.
+   *  What those were before is kept in `lent`, and comes back with the next preset. So does anything else adjusted while the music preset played,
+   *  and choosing the same preset again puts back everything adjusted since. */
+  #play(id, t) {
+    const lent = this.prefs.lent, back = {}, keep = {}, p = this.preset, v = fitTop(t.values)
+    if (lent || (id === this.prefs.used && this.prefs.usedOn === p)) for (const k of this.#moved()) back[k] = this.prefs.usedAt[k]
+    if (lent) for (const [k, was] of Object.entries(lent.v)) if (lent.p === p || !isPerPreset(k)) back[k] = Array.isArray(was) ? was[0] : was // version 2.7 kept pairs
+    if (t.mode) { Object.assign(keep, back); for (const k of Object.keys(v)) { const was = back[k] ?? this.#plain(k); if (was !== undefined) keep[k] = was } }
+    if (!this.#pushSeated({ ...t, values: { ...back, ...v } })) return false
+    this.#useMode(t.mode); this.#lend(t.mode ? { p, v: keep } : null); return true
+  }
+  #lend(l) { this.prefs.lent = l; hc.savePrefs(this.prefs) }
   chooseMode(m) { if (this.connected) hc.send('MS' + m, 'MS') }
   chooseInput(i) { if (this.connected) hc.send('SI' + i, 'SI') }
   inputName(c) { return c === 'NET' ? 'HEOS Music' : c === 'BT' ? 'Bluetooth' : this.inputNames[c] || c || '–' }
@@ -278,7 +316,8 @@ class Store {
   }
 
   // Tone of each speaker
-  get eqOn() { return this.raw.PSGEQ === 'ON' }
+  /** The receiver can go on reporting its equaliser as on, and refuse to switch it off, while room correction runs. It only counts without room correction. */
+  get eqOn() { return this.raw.PSGEQ === 'ON' && this.raw['PSMULTEQ:'] === 'OFF' }
   async switchEQ(on) {
     if (!this.connected || this.locked) return this.set('PSGEQ', on ? 'ON' : 'OFF')
     this.#fresh(); this.checkpoint(on ? 'Equaliser on' : 'Equaliser off')
@@ -292,7 +331,9 @@ class Store {
   }
   async loadEQ(s) {
     if (!this.eqOn || s.eq === null) return
-    try { const x = await hc.get('audio', 10, `&opt1=${s.eq}&opt2=0`); if (tag('Channel', x) !== String(s.eq)) return; this.eq[s.id] = eqBands.map(b => (+tag('Eq' + b, x) || 0) / 10); this.changed() } catch {}
+    const asked = Date.now()
+    try { const x = await hc.get('audio', 10, `&opt1=${s.eq}&opt2=0`); if (tag('Channel', x) !== String(s.eq) || (this.eq[s.id] && this.#eqAt > asked - 800)) return // moved here meanwhile, so the answer is old
+      this.eq[s.id] = eqBands.map(b => (+tag('Eq' + b, x) || 0) / 10); this.changed() } catch {}
   }
   setBand(s, band, v) {
     if (!this.connected) return this.say(offText)
@@ -306,7 +347,7 @@ class Store {
     this.changed()
   }
   /** Sends tone changes while a slider is still moving: one speaker at a time, always its newest shape, so nothing piles up. */
-  #writeSoon(s, c) { this.#eqWant.set(s.id, { s, c, p: this.preset }); this.#pumpEQ() }
+  #writeSoon(s, c) { this.#eqAt = Date.now(); this.#eqWant.set(s.id, { s, c, p: this.preset }); this.#pumpEQ() }
   async #pumpEQ() {
     if (this.#eqBusy) return
     this.#eqBusy = true
@@ -375,13 +416,62 @@ class Store {
   }
 
   // Presets
-  /** Worked out from what the receiver really reports, so the "Playing" mark can never be out of date. */
+  /** Whether one setting is as these values say, ignoring the seat change, small distance rounding, and an equaliser flag that has no effect. */
+  #same(k, v) {
+    const now = this.#plain(k); if (now === v[k]) return true
+    return k === 'PSGEQ' ? this.raw['PSMULTEQ:'] !== 'OFF' && v['PSMULTEQ:'] !== 'OFF' : k.startsWith('SSSDE') && Math.abs(now - v[k]) <= 3
+  }
+  /** Settings that were moved since the current preset was chosen, whether or not the preset mentions them. */
+  #moved() { const at = this.prefs.usedAt; return at ? Object.keys(at).filter(k => this.raw[k] !== undefined && !this.#same(k, at)) : [] }
+  /** Whether the receiver is set exactly as this preset says. With `heard`, settings the receiver never reports are left out. */
+  #fits(p, heard) {
+    const v = fitTop(p.tuning.values), e = Object.keys(v).filter(k => !heard || this.raw[k] !== undefined)
+    return e.length > 0 && e.every(k => this.#same(k, v))
+      && (!p.tuning.mode || p.tuning.mode === this.#mode || (p.tuning.mode === 'AUTO' && this.#mode === 'STEREO'))
+  }
+  /** The preset to highlight: the one chosen last on this speaker preset, even if something was adjusted since. Without a choice, the one that fits. */
   get activePreset() {
     if (!this.connected) return
-    const on = this.presets.filter(p => { const e = Object.entries(fitTop(p.tuning.values)); return e.length && e.every(([k, v]) => { const now = this.#plain(k); return now === v || (k.startsWith('SSSDE') && Math.abs(now - v) <= 3) }) && (!p.tuning.mode || p.tuning.mode === this.#mode) })
-    // Several can fit at once, because the 2.1 preset sets very little. The one chosen last wins, then the one that says the most.
+    const { used, usedOn } = this.prefs; if (used && (!usedOn || usedOn === this.preset) && this.presets.some(p => p.id === used)) return used
+    return this.#bestFit()?.id
+  }
+  /** Several can fit at once, because the 2.1 preset sets very little. The one that says the most wins. */
+  #bestFit(heard) {
+    const on = this.presets.filter(p => this.#fits(p, heard))
     const size = p => Object.keys(p.tuning.values).length
-    return (on.find(p => p.id === this.prefs.used) || on.reduce((a, b) => a && size(a) >= size(b) ? a : b, undefined))?.id
+    return on.reduce((a, b) => a && size(a) >= size(b) ? a : b, undefined)
+  }
+  /** True when the highlighted preset no longer sounds exactly as saved. */
+  adjusted(p) {
+    const eq = this.eqOn && p.tuning.eq
+    return !this.#fits(p) || (p.id === this.prefs.used && this.#moved().length > 0) || (!!eq && Object.entries(this.eq).some(([s, c]) => c.some((n, i) => Math.abs(n - (eq[s]?.[i] ?? 0)) > 0.05)))
+  }
+  /** A preset the person has saved changes into can go back to how it first was. */
+  changedByYou(p) { return !!(p.builtIn ? this.prefs.edits[p.id] : this.prefs.defaults[p.id]) }
+  /** Remembers how the preset first was. `extra` holds what settings the preset didn't mention were set to before they were added to it. */
+  #keepDefault(p, extra = {}) { const d = this.prefs.defaults[p.id]; this.prefs.defaults = { ...this.prefs.defaults, [p.id]: { tuning: d?.tuning || structuredClone(p.tuning), on: this.preset, extra: { ...extra, ...d?.extra } } } }
+  #forget(id) { for (const k of ['defaults', 'edits']) { const { [id]: _, ...rest } = this.prefs[k]; this.prefs[k] = rest } }
+  /** Saves what was adjusted into the preset. Only what it already held, or what was moved while it played, goes in, so a music preset stays free of speaker levels. */
+  saveChanges(p) {
+    if (!this.connected) return this.say(offText)
+    const own = this.#ownSound(), v = fitTop(p.tuning.values), at = this.prefs.used === p.id && this.prefs.usedAt || {}, moved = this.prefs.used === p.id ? this.#moved() : [], values = { ...v }, extra = {}
+    for (const k of new Set([...Object.keys(v), ...moved])) if (own.values[k] !== undefined && !(k in v && this.#same(k, v))) { values[k] = own.values[k]; if (!(k in v)) extra[k] = at[k] }
+    const m = p.tuning.mode, now = this.#mode, mode = m && (m === now || (m === 'AUTO' && now === 'STEREO') ? m : plainModes.includes(now) ? now : undefined)
+    this.#keepDefault(p, extra); const first = this.prefs.defaults[p.id]
+    p.tuning = { values, ...(this.eqOn && own.eq ? { eq: own.eq } : {}), ...(mode ? { mode } : {}) }
+    if (p.builtIn) this.prefs.edits = { ...this.prefs.edits, [p.id]: p.tuning }
+    else { p.created = this.#now(); if (p.from) { this.#forget(p.id); delete p.from; p.id = crypto.randomUUID().toUpperCase(); this.prefs.defaults[p.id] = first } }
+    if (this.prefs.lent) this.prefs.lent = { ...this.prefs.lent, v: { ...extra, ...this.prefs.lent.v } }
+    this.#use(p.id); this.#persist(); this.say(`Saved your changes in “${p.name}”`)
+  }
+  /** Back to how the preset first was. If it is the one playing, that is heard right away. */
+  resetPreset(p) {
+    const d = this.prefs.defaults[p.id], from = p.builtIn ? library.find(x => x.id === p.id)?.tuning : d?.tuning; if (!from) return
+    const on = this.connected && this.activePreset === p.id && !this.locked, extra = Object.fromEntries(Object.entries(d?.extra || {}).filter(([k]) => d.on === this.preset || !isPerPreset(k)).map(([k, v]) => [k, this.prefs.lent?.v[k] ?? v]))
+    p.tuning = structuredClone(from); if (!p.builtIn) p.created = this.#now()
+    this.#forget(p.id); this.#persist()
+    if (on) this.apply(p, { ...p.tuning, values: { ...extra, ...p.tuning.values } })
+    this.say(`“${p.name}” is back to default`)
   }
   #persist() { this.#remember(); hc.savePrefs(this.prefs); hc.savePresets(this.presets.filter(p => !p.builtIn)).catch(e => this.say("Couldn't save your presets: " + reason(e))); this.#offer(); this.changed() }
 
@@ -410,12 +500,12 @@ class Store {
     const old = this.named(name.trim() || 'My sound')
     if (old?.builtIn) return this.say('That name belongs to a preset that comes with the app. Please choose another.')
     if (old) { old.icon = icon; return this.overwrite(old) }
-    const p = { id: crypto.randomUUID().toUpperCase(), name: name.trim() || 'My sound', icon, note: 'Saved by you', created: this.#now(), builtIn: false, tuning: this.#ownSound() }; this.prefs.used = p.id
-    this.presets.unshift(p); this.#persist(); this.say(`Saved “${p.name}”`)
+    const p = { id: crypto.randomUUID().toUpperCase(), name: name.trim() || 'My sound', icon, note: 'Saved by you', created: this.#now(), builtIn: false, tuning: this.#ownSound() }
+    this.presets.unshift(p); this.#use(p.id); this.#persist(); this.say(`Saved “${p.name}”`)
   }
-  overwrite(p) { if (!this.connected || p.builtIn) return this.say(offText); p.tuning = this.#ownSound(); p.created = this.#now(); if (p.from) { delete p.from; p.id = crypto.randomUUID().toUpperCase() } this.prefs.used = p.id; this.#persist(); this.say(`Updated “${p.name}”`) }
+  overwrite(p) { if (!this.connected || p.builtIn) return this.say(offText); this.#keepDefault(p); const first = this.prefs.defaults[p.id]; p.tuning = this.#ownSound(); p.created = this.#now(); if (p.from) { this.#forget(p.id); delete p.from; p.id = crypto.randomUUID().toUpperCase(); this.prefs.defaults[p.id] = first } this.#use(p.id); this.#persist(); this.say(`Updated “${p.name}”`) }
   rename(p, n) { if (n.trim() && !p.builtIn) { p.name = n.trim(); this.#persist() } }
-  remove(p) { if (!p.builtIn) { this.presets = this.presets.filter(x => x !== p); this.#persist() } }
+  remove(p) { if (!p.builtIn) { this.presets = this.presets.filter(x => x !== p); this.#forget(p.id); this.#persist() } }
   async importPreset() {
     const r = await hc.importPreset(); if (!r) return
     const p = cleanPreset(r.data, crypto.randomUUID().toUpperCase())
@@ -465,21 +555,24 @@ class Store {
     }
     const p = { id: crypto.randomUUID().toUpperCase(), name: a.name, icon: 'waveform.badge.magnifyingglass', note: 'From an Audyssey file.', created: this.#now(), builtIn: false, tuning: { values } }
     const old = this.named(p.name), q = old && !old.builtIn ? old : p
-    if (q === old) { old.tuning = p.tuning; old.created = p.created; if (old.from) { delete old.from; old.id = p.id } } else this.presets.unshift(p)
+    if (q === old) { this.#forget(old.id); old.tuning = p.tuning; old.created = p.created; if (old.from) { delete old.from; old.id = p.id } } else this.presets.unshift(p)
     this.#persist()
     if (now) this.apply(q); else this.say(q === old ? `Updated “${q.name}”` : `Saved “${q.name}”`)
   }
   async exportPreset(p) { try { if (await hc.exportPreset(p)) this.say('Saved to a file') } catch (e) { this.say(reason(e)) } }
   async backup() { if (!this.connected) return this.say(offText); try { if (await hc.backup()) this.say('Backup saved') } catch (e) { this.say(reason(e)) } }
-  #use(id) { this.prefs.used = id; hc.savePrefs(this.prefs) }
-  apply(p) {
-    this.#fresh(); const used = this.prefs.used, before = this.snapshot(), seat = structuredClone(this.seat), mode = this.#mode
-    if (this.#pushSeated(p.tuning)) { this.#useMode(p.tuning.mode); this.undoStack.push({ label: `“${p.name}”`, tuning: before, seat, mode, used }); this.#use(p.id); this.compareHold = null; this.say(`Playing “${p.name}”`) }
+  /** Which preset is chosen, on which speaker preset, and how everything was set at that moment. */
+  #use(id) { this.#remark({ used: id, usedOn: this.preset, usedAt: this.#ownSound().values }) }
+  get #mark() { const { used, usedOn, usedAt } = this.prefs; return { used, usedOn, usedAt } }
+  #remark(m) { Object.assign(this.prefs, m); hc.savePrefs(this.prefs) }
+  apply(p, tuning = p.tuning) {
+    this.#fresh(); const { lent } = this.prefs, mark = this.#mark, before = this.snapshot(), seat = structuredClone(this.seat), mode = this.#mode
+    if (this.#play(p.id, tuning)) { this.undoStack.push({ label: `“${p.name}”`, tuning: before, seat, mode, mark, lent }); this.#use(p.id); this.compareHold = null; this.say(`Playing “${p.name}”`) }
   }
   /** Flip between what you had and another preset, to hear the difference. */
   compare(p) {
-    if (this.compareHold) { const h = this.compareHold; if (this.#push(h.tuning)) { this.#keepSeat(h.seat); this.#backTo(h.mode); this.#use(h.used); this.compareHold = null; this.say('Back to your sound') } }
-    else { const mine = { tuning: this.snapshot(), seat: structuredClone(this.seat), mode: this.#mode, used: this.prefs.used }; if (this.#pushSeated(p.tuning)) { this.#use(p.id); this.#useMode(p.tuning.mode); this.compareHold = mine; this.say(`Now hearing “${p.name}”. Press again to go back.`) } }
+    if (this.compareHold) { const h = this.compareHold; if (this.#push(h.tuning)) { this.#keepSeat(h.seat); this.#backTo(h.mode); this.#remark(h.mark); this.#lend(h.lent); this.compareHold = null; this.say('Back to your sound') } }
+    else { const mine = { tuning: this.snapshot(), seat: structuredClone(this.seat), mode: this.#mode, mark: this.#mark, lent: this.prefs.lent }; if (this.#play(p.id, p.tuning)) { this.#use(p.id); this.compareHold = mine; this.say(`Now hearing “${p.name}”. Press again to go back.`) } }
   }
 }
 export const store = new Store()

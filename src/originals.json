@@ -172,6 +172,28 @@
   }
  },
  {
+  "id": "builtin-songs90",
+  "name": "90s Film Songs",
+  "icon": "music.note",
+  "note": "For analog music: wide stereo, light bass, clear mids and bright treble.",
+  "created": 819763200,
+  "builtIn": true,
+  "tuning": {
+   "mode": "AUTO",
+   "values": {
+    "PSGEQ": "OFF",
+    "PSMULTEQ:": "FLAT",
+    "PSDYNEQ": "OFF",
+    "PSDYNVOL": "MED",
+    "PSDEH": "OFF",
+    "PSDRC": "OFF",
+    "PSTONE CTRL": "ON",
+    "PSBAS": "51",
+    "PSTRE": "52"
+   }
+  }
+ },
+ {
   "id": "builtin-0",
   "name": "Before I started",
   "icon": "clock.arrow.circlepath",

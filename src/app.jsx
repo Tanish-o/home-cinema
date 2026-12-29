@@ -10,13 +10,14 @@ const tabs = [['theatre', 'Theatre', 'cube'], ['seats', 'Seats', 'sofa'], ['clar
 const inputs = ['MPLAY', 'BD', 'GAME1', 'SAT/CBL', 'TV', 'AUX1', 'AUX2', 'CD', 'PHONO', 'TUNER', 'NET', 'BT']
 
 function SettingsSheet({ close }) {
-  const [host, setHost] = useState(store.host)
+  // What is being typed is kept here, so a screen refresh can't put the old text back.
+  const [host, setHost] = useState(store.host), [me, setMe] = useState(store.prefs.me)
   return <Modal title="Settings" close={close}>
     <form onSubmit={e => { e.preventDefault(); store.changeHost(host) }}><b class="label">Receiver address</b><div class="row gap"><input value={host} aria-label="Receiver address" spellcheck={false} onInput={e => setHost(e.currentTarget.value)} /><button class="plain go">Connect</button></div><small>The usual name finds it by itself. You can also type its IP address.</small></form>
     <Dial title="Highest volume this app allows" hint="Stops a slip of the mouse from blasting the room." value={store.prefs.cap} min={40} max={80} step={1} format={String} change={v => store.pref('cap', v)} />
     <Switch title="Protect Speaker Preset 2" hint="Blocks sound changes while Preset 2 is selected." on={store.prefs.protect2} change={v => store.pref('protect2', v)} />
     <Switch title="Share presets at home" hint={store.peer ? `Last shared with ${store.peer.name} at ${new Date(store.peer.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.` : 'Swaps presets with Home Cinema on another computer when both are open on your Wi-Fi.'} on={store.prefs.share} change={v => store.pref('share', v)} />
-    {store.prefs.share && <label class="row gap"><span style="white-space:nowrap">Your name</span><input value={store.prefs.me} maxLength={24} onChange={e => store.pref('me', e.currentTarget.value.trim() || 'Me')} /></label>}
+    {store.prefs.share && <label class="row gap"><span style="white-space:nowrap">Your name</span><input value={me} maxLength={24} onInput={e => setMe(e.currentTarget.value)} onChange={e => { const n = e.currentTarget.value.trim() || 'Me'; setMe(n); store.pref('me', n) }} /></label>}
     <div class="row"><button class="link" onClick={() => window.hc.openReceiver()}>Open the receiver's own settings page</button><small>Version {store.version}</small></div>
     <div class="ends"><button class="plain go" onClick={close}>Done</button></div></Modal>
 }

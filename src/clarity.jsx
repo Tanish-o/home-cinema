@@ -3,7 +3,7 @@ import { store } from './store.js'
 import { by } from './models.js'
 import { groups, useTones, OwnTone } from './eq.jsx'
 import { Icon, Card, Pill, Dial, Choice } from './parts.jsx'
-import { Sw, Ch } from './tabs.jsx'
+import { Sw, Ch, NowPlaying } from './tabs.jsx'
 const dB = v => store.dB(v)
 
 /** One-press starting points. They never touch volume or speaker levels, and one Undo takes the whole thing back. */
@@ -22,6 +22,7 @@ const shapes = [
 export function Clarity() {
   const [who, setWho] = useState('C'), ids = groups.find(g => g[0] === who)[2], on = store.eqOn, known = useTones(ids)
   return <div class="page">
+    <NowPlaying />
     <Card title="Start here" hint="Pick the closest one, then fine-tune below. Volume and speaker levels stay as they are.">
       <div class="modes">{starts.map(([t, i, h, v]) => { const lit = store.matches(v); return <button key={t} class={lit ? 'on' : ''} aria-pressed={lit} onClick={() => store.applyStart(t, v)}><Icon n={i} size={20} /><b>{t}</b><small>{h}</small></button> })}</div></Card>
     <div class="cols"><div>

@@ -7,7 +7,7 @@ A Windows and Mac app for controlling a Marantz CINEMA 50 receiver over your hom
 1. Open the downloaded file. If Windows shows a warning, choose **More info**, then **Run anyway**.
 2. Open Home Cinema while on the same Wi-Fi as the receiver. If Windows asks about network access, choose **Allow**.
 
-The app updates itself on Windows and Mac. It comes with six presets. New ones you save are shared only between computers on your own home network and are never uploaded.
+The app updates itself on Windows and Mac. It comes with seven presets. New ones you save are shared only between computers on your own home network and are never uploaded.
 
 ## Changing the app
 

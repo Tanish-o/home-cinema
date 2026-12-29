@@ -17,7 +17,8 @@ run(async () => {
   l = await since(() => p.click('.modes >> text=Stereo')); ok('listening style', l.includes('MSSTEREO'), l)
   await tab('Theatre'); await wait(1500)
   l = await since(() => p.click('.fixes >> text=More bass')); ok('More bass', l.includes('SSLEVSW 49'), l)
-  await p.click('[aria-label="Open Centre"]'); await wait(2600)
+  // The room sways gently, so on a slow computer its labels are never quite still. "force" clicks without waiting for that.
+  await p.click('[aria-label="Open Centre"]', { force: true }); await wait(2600)
   // Wait for the camera to arrive, however busy the graphics are: the light bar is shown and has stopped moving.
   let b; for (let i = 0, last; i < 40; i++) { b = await p.locator('.bead').boundingBox(); const shown = await p.locator('.bead').evaluate(e => getComputedStyle(e).opacity === '1'); if (shown && last && Math.hypot(b.x - last.x, b.y - last.y) < 1.5) break; last = b; await wait(250) }
   l = await since(async () => { const x = b.x + b.width + 20, y = b.y + b.height / 2; await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x, y - 30, { steps: 4 }); await p.mouse.move(x, y - 60, { steps: 6 }); await p.mouse.up() }); ok('light bar drag raises Centre', l.some(x => /^SSLEVC 5\d+/.test(x)), l)
