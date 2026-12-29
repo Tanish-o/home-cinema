@@ -1,7 +1,7 @@
 {
   "name": "home-cinema",
   "productName": "Home Cinema",
-  "version": "2.6.0",
+  "version": "2.6.1",
   "description": "Tune a home theatre receiver from a 3D room",
   "author": "Home Cinema",
   "private": true,
@@ -11,9 +11,8 @@
     "bundle": "esbuild src/app.jsx --bundle --minify --jsx=automatic --jsx-import-source=preact --outfile=ui/app.js",
     "practice": "npm run bundle && node test/practice.js",
     "test": "npm run bundle && node test/all.js",
-    "mac": "npm run bundle && electron-builder --mac dir --arm64 --publish never",
-    "win": "npm run bundle && electron-builder --win nsis --x64 --publish never",
-    "pull": "node pull.js"
+    "mac": "npm run bundle && electron-builder --mac zip --arm64 --publish never",
+    "win": "npm run bundle && electron-builder --win nsis --x64 --publish never"
   },
   "dependencies": {
     "electron-updater": "^6.8.11"
@@ -35,6 +34,7 @@
       "preload.js",
       "receiver.js",
       "sync.js",
+      "update-mac.js",
       "audyssey.js",
       "ui/**",
       "package.json"
@@ -51,7 +51,8 @@
       "extendInfo": {
         "NSLocalNetworkUsageDescription": "Home Cinema talks to your Marantz receiver on your home network.",
         "NSMicrophoneUsageDescription": "Shows how your room sounds, live. Nothing is recorded."
-      }
+      },
+      "artifactName": "Home-Cinema-${version}-mac.${ext}"
     },
     "win": {
       "icon": "build/icon.png",

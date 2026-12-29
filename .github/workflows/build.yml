@@ -11,7 +11,7 @@ jobs:
   windows:
     name: Test on Windows
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -22,7 +22,7 @@ jobs:
         if: github.event_name == 'pull_request'
         env: { GH_TOKEN: '${{ github.token }}', PR: '${{ github.event.number }}' }
         run: |
-          gh pr diff "$PR" --name-only -R "$GITHUB_REPOSITORY" | grep -qE '^(main|preload|receiver|sync)\.js$|^(src|ui|build)/|^package' || exit 0
+          gh pr diff "$PR" --name-only -R "$GITHUB_REPOSITORY" | grep -qE '^[a-z-]+\.js$|^(src|ui|build)/|^package' || exit 0
           V=$(node -p "require('./package.json').version")
           if gh release view "v$V" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "::error::Version $V is already published. Run: npm version patch --no-git-tag-version"; exit 1; fi
       - run: npm ci
@@ -46,9 +46,29 @@ jobs:
             dist/Home-Cinema-Setup-*.exe.blockmap
             dist/latest.yml
           retention-days: 7
+  mac:
+    name: Build for Mac
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: node test/update-mac.js
+      - run: npm run mac
+      - run: codesign --verify --deep --strict "dist/mac-arm64/Home Cinema.app"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac
+          path: |
+            dist/Home-Cinema-*-mac.zip
+            dist/latest-mac.yml
+          retention-days: 7
   publish:
     name: Publish if the version is new
-    needs: windows
+    needs: [windows, mac]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions: { contents: write, actions: read }
@@ -58,6 +78,7 @@ jobs:
       - id: go
         run: |
           gh run download "$GITHUB_RUN_ID" -n installer -D out
+          gh run download "$GITHUB_RUN_ID" -n mac -D out
           V=$(sed -n 's/^version: //p' out/latest.yml)
           if gh release view "v$V" >/dev/null 2>&1; then echo "Version $V is already published. Nothing to do."; exit 0; fi
           BEFORE=$(gh release view --json tagName -q .tagName || true)
@@ -83,3 +104,20 @@ jobs:
           powershell -NoProfile -Command "Start-Process (Get-Item old/*.exe).FullName -ArgumentList '/S' -Wait"
           APP=$(find "$(cygpath "$LOCALAPPDATA")/Programs" -name "Home Cinema.exe" | head -1)
           APP_UNDER_TEST=$(cygpath -w "$APP") node test/update.js "$WANT"
+  update-mac:
+    name: Check an older Mac copy updates itself
+    needs: publish
+    if: needs.publish.outputs.version != '' && needs.publish.outputs.before != ''
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - env: { GH_TOKEN: '${{ github.token }}', BEFORE: '${{ needs.publish.outputs.before }}', WANT: '${{ needs.publish.outputs.version }}' }
+        run: |
+          npm ci --ignore-scripts
+          gh release download "$BEFORE" -R "$GITHUB_REPOSITORY" -p '*-mac.zip' -D old || { echo "$BEFORE has no Mac version to update from."; exit 0; }
+          ditto -xk old/*.zip old
+          APP_UNDER_TEST="$PWD/old/Home Cinema.app/Contents/MacOS/Home Cinema" node test/update.js "$WANT"

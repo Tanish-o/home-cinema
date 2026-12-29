@@ -50,16 +50,30 @@ function menu() {
   ]))
 }
 
-/** Automatic updates. Does nothing until the app is published somewhere, because the address is added at build time. */
+/** Automatic updates: looks when the app opens and every hour, and installs when it closes. Only for the installed app. */
 function updates() {
-  if (!app.isPackaged || mac || !fs.existsSync(path.join(process.resourcesPath, 'app-update.yml'))) return
+  if (!app.isPackaged) return
+  const every = check => { check(); setInterval(check, 3600 * 1000) }
+  if (mac) {
+    const { fetchUpdate, swapAfterExit } = require('./update-mac'), target = path.resolve(app.getPath('exe'), '../../..')
+    let ready = null, reopen = false, busy = false
+    ipcMain.handle('update:install', () => { reopen = true; app.quit() })
+    app.on('quit', () => { if (ready) swapAfterExit({ pid: process.pid, app: ready.app, target, reopen }) })
+    return every(async () => {
+      if (busy) return
+      busy = true
+      try {
+        const u = await fetchUpdate({ base: 'https://github.com/Tanish-o/home-cinema/releases/latest/download', version: ready?.version || app.getVersion(), dir: path.join(dir(), 'update') })
+        if (u) { ready = u; tell('update', u.version) }
+      } catch {} finally { busy = false }
+    })
+  }
   const { autoUpdater } = require('electron-updater')
   autoUpdater.autoDownload = true; autoUpdater.autoInstallOnAppQuit = true
   autoUpdater.on('update-downloaded', i => tell('update', i.version))
   autoUpdater.on('error', () => {})
   ipcMain.handle('update:install', () => autoUpdater.quitAndInstall(true, true))
-  const check = () => autoUpdater.checkForUpdates().catch(() => {})
-  check(); setInterval(check, 4 * 3600 * 1000)
+  every(() => autoUpdater.checkForUpdates().catch(() => {}))
 }
 
 const goodHost = h => typeof h === 'string' && /^[A-Za-z0-9.-]{1,120}$/.test(h)

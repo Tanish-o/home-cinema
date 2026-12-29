@@ -26,7 +26,7 @@ Both people work directly on `main`. There is no approval step, so the tests mat
 6. Commit with a message that says in plain words what will look or sound different, because the other person reads it when they pull. Then `git pull --rebase` and `git push`. If both people changed the same thing, keep both intentions or ask. Never force-push, and never undo the other person's work without asking.
 7. GitHub tests it on Windows, then publishes it if the version is new. If the tests fail, nothing is published: fix it and push again. Don't publish releases by hand.
 
-Windows copies update themselves when the app closes. On the owner's Mac, `npm run pull` gets the changes, lists them and rebuilds the app.
+Every installed copy, Windows and Mac, looks for a new version when it opens and every hour, and installs it when the app closes. So both people get every published change, whoever made it.
 
 If the person only wants a different **sound**, they don't need code: they can change it in the app and save a preset, which is shared automatically at home.
 
@@ -34,6 +34,7 @@ If the person only wants a different **sound**, they don't need code: they can c
 
 - `main.js`: window, files, updates, and the only door between the screen and the computer (`preload.js` lists what passes through)
 - `receiver.js`: the live line to the receiver (port 23) and its web pages (port 11080)
+- `update-mac.js`: the Mac's own updater, because the usual one needs a paid Apple account. Windows uses `electron-updater`.
 - `sync.js`: finds the other computer at home and swaps presets. The Mac answers and the PC calls, because Windows blocks incoming connections.
 - `src/store.js`: the app's state, every sound change, undo, presets
 - `src/originals.json`: the presets every new install starts with
