@@ -10,6 +10,8 @@ const perPreset = ['SSLEV', 'SSCFR', 'SSSDE', 'SSLFL', 'PSMULTEQ:', 'PSDYN', 'PS
 const isPerPreset = k => perPreset.some(p => k.startsWith(p))
 const startup = ['PW?', 'SPPR ?', 'MV?', 'MU?', 'SI?', 'MS?', 'SSFUN ?', 'SSLEV ?', 'SSCFR ?', 'SSSDE ?', 'SSLFL ?', 'PSMULTEQ: ?', 'PSDYNEQ ?', 'PSREFLEV ?', 'PSDYNVOL ?', 'PSLFC ?', 'PSCNTAMT ?', 'PSDEH ?', 'PSLOM ?', 'PSCINEMA EQ. ?', 'PSDRC ?', 'PSLFE ?', 'PSTONE CTRL ?', 'PSBAS ?', 'PSTRE ?',
   'PSSWR ?', 'PSGEQ ?', 'PSCES ?', 'PSSPV ?', 'PSDELAY ?', 'ECO?', 'SLP?', 'VSMONI ?', 'SYSDA ?', 'SYSMI ?', 'OPINFASP ?', 'OPSMLALL ?', 'CV?']
+/** Asked again and again, a few at a time: the receiver announces the volume to every app, but not most other settings another person changes. */
+const watched = ['SSLEV ?', 'PSTONE CTRL ?', 'PSBAS ?', 'PSTRE ?', 'MS?', 'PSMULTEQ: ?', 'PSGEQ ?', 'PSDYNVOL ?', 'SSSDE ?', 'PSDYNEQ ?', 'PSREFLEV ?', 'PSDEH ?', 'SPPR ?', 'SSCFR ?', 'SSLFL ?', 'PSDRC ?', 'SI?', 'PSLFC ?', 'PSCNTAMT ?', 'PSLOM ?', 'MU?', 'PSCINEMA EQ. ?', 'PSLFE ?', 'PSSWR ?', 'MV?', 'PSDELAY ?', 'ECO?', 'SLP?']
 /** Listening styles a preset may store. Auto plays music from two channels in stereo, and the receiver then calls it Stereo. */
 const plainModes = ['STEREO', 'AUTO']
 const snapshotKeys = () => [...speakers.flatMap(s => [s.level, s.dist]), ...new Set(speakers.map(s => s.cross).filter(Boolean)),
@@ -42,7 +44,7 @@ class Store {
   video = { resolution: '–', hdr: '–', depth: '–' }; log = []; eq = {}; testing = null; backs = false
   ready = false; roomData = null; roomKey = 0; undoStack = []; compareHold = null; presets = []; selected = null; toast = null; busy = null; update = null; eqSwitching = false; audyssey = null
   prefs = { host: 'Marantz-CINEMA-50.local', linkPairs: true, protect2: true, cap: 75, tab: 'theatre', share: true, seen: [], seats: {}, modeBefore: {}, lent: null, used: null, usedOn: null, usedAt: null, edits: {}, defaults: {}, room4: { gap: 0.9, mic: 'M' } }
-  #subs = new Set(); #pending = {}; #verify = {}; #eqWant = new Map(); #eqBusy = false; #seatTimer; #last = { label: '', at: 0 }; #lastPreset = null; #tone = 0; #queued = false; #tops = new Set()
+  #subs = new Set(); #pending = {}; #verify = {}; #eqWant = new Map(); #eqBusy = false; #seatTimer; #last = { label: '', at: 0 }; #lastPreset = null; #tone = 0; #queued = false; #tops = new Set(); #next = 0; #others = 0; #eqAt = 0; #eqRead = 0
 
   subscribe(f) { this.#subs.add(f); return () => this.#subs.delete(f) }
   changed() { if (this.#queued) return; this.#queued = true; queueMicrotask(() => { this.#queued = false; this.#subs.forEach(f => f()) }) }
@@ -57,7 +59,7 @@ class Store {
     this.ready = true; hc.onPeer(m => this.#fromPeer(m)); this.#remember(); hc.savePrefs(this.prefs); if (this.presets.length > b.presets.length + library.length) this.#persist(); else this.#offer()
     hc.onLine(l => this.receive(l)); hc.onState(up => this.#linkChanged(up)); hc.onBusy(t => { this.busy = t; this.changed() }); hc.onUpdate(v => { this.update = v; this.changed() })
     hc.onMenu(m => m === 'undo' ? (document.activeElement?.tagName === 'INPUT' ? document.execCommand('undo') : this.undo()) : m === 'mute' ? this.set('MU', this.muted ? 'OFF' : 'ON') : this.setVolume(this.volume + (m === 'up' ? 0.5 : -0.5)))
-    hc.start(this.host); setInterval(() => this.#poll(), 6000); this.changed()
+    hc.start(this.host); setInterval(() => this.#poll(), 6000); setInterval(() => this.#watch(), 1000); this.changed()
   }
   pref(k, v) { this.prefs[k] = v; hc.savePrefs(this.prefs); if (k === 'share' || k === 'me') this.#offer(); this.changed() }
   reconnect() { this.connected = false; hc.start(this.host); this.changed() }
@@ -83,6 +85,7 @@ class Store {
     if (this.raw[k] === v) return
     const old = this.raw[k]; this.raw[k] = v
     if (old !== undefined) this.#describe(k, v)
+    if (old !== undefined && !(Date.now() - this.#pending[k] < 4000) && (k === 'MS' || snapshotKeys().includes(k))) this.#others = Date.now()
     if (k === 'SPPR') {
       if (this.#lastPreset && this.#lastPreset !== v) { this.#pending = {}; this.eq = {}; this.compareHold = null; this.undoStack = []; this.refresh(); this.#poll() }
       this.#lastPreset = v
@@ -108,6 +111,25 @@ class Store {
     const f = this.log[0]
     if (f && f.icon === icon && Date.now() - f.time < 1500 && (icon === 'sliders' || icon === 'volume')) this.log.shift()
     this.log.unshift({ id: (this.log[0]?.id || 0) + 1, text, icon, time: Date.now() }); this.log.length = Math.min(60, this.log.length)
+  }
+  /** Keeps up with another person's app, the remote, or the receiver's own menus. Four short questions a second, and none while a control is being moved. */
+  #watch() {
+    if (!this.connected) return
+    const now = Date.now(), last = Math.max(0, ...Object.values(this.#pending)); if (now - last < 1200) return
+    for (let i = 0; i < 4; i++) hc.send(watched[this.#next++ % watched.length])
+    if (now - this.#eqRead > 6000) this.#rereadEQ()
+    if (this.#others && now - this.#others > 2500) { this.#others = 0; this.#follow() }
+  }
+  async #rereadEQ() {
+    this.#eqRead = Date.now(); if (!this.eqOn || this.eqSwitching) return
+    for (const id of Object.keys(this.eq)) { if (Date.now() - this.#eqAt < 1500) return; await this.loadEQ(by[id]) }
+    this.#eqRead = Date.now()
+  }
+  /** When someone else picked another preset, the highlight moves to it here too. */
+  #follow() {
+    const { used, usedOn } = this.prefs, mine = this.presets.find(p => p.id === used)
+    if (this.compareHold || !mine || usedOn !== this.preset || this.#fits(mine, true)) return
+    const p = this.#bestFit(true); if (p) { this.#use(p.id); this.#lend(null); this.#note(`“${p.name}” was chosen on another device`, 'layers'); this.changed() }
   }
   async #poll() {
     if (!this.connected) return
@@ -309,7 +331,9 @@ class Store {
   }
   async loadEQ(s) {
     if (!this.eqOn || s.eq === null) return
-    try { const x = await hc.get('audio', 10, `&opt1=${s.eq}&opt2=0`); if (tag('Channel', x) !== String(s.eq)) return; this.eq[s.id] = eqBands.map(b => (+tag('Eq' + b, x) || 0) / 10); this.changed() } catch {}
+    const asked = Date.now()
+    try { const x = await hc.get('audio', 10, `&opt1=${s.eq}&opt2=0`); if (tag('Channel', x) !== String(s.eq) || (this.eq[s.id] && this.#eqAt > asked - 800)) return // moved here meanwhile, so the answer is old
+      this.eq[s.id] = eqBands.map(b => (+tag('Eq' + b, x) || 0) / 10); this.changed() } catch {}
   }
   setBand(s, band, v) {
     if (!this.connected) return this.say(offText)
@@ -323,7 +347,7 @@ class Store {
     this.changed()
   }
   /** Sends tone changes while a slider is still moving: one speaker at a time, always its newest shape, so nothing piles up. */
-  #writeSoon(s, c) { this.#eqWant.set(s.id, { s, c, p: this.preset }); this.#pumpEQ() }
+  #writeSoon(s, c) { this.#eqAt = Date.now(); this.#eqWant.set(s.id, { s, c, p: this.preset }); this.#pumpEQ() }
   async #pumpEQ() {
     if (this.#eqBusy) return
     this.#eqBusy = true
@@ -399,9 +423,9 @@ class Store {
   }
   /** Settings that were moved since the current preset was chosen, whether or not the preset mentions them. */
   #moved() { const at = this.prefs.usedAt; return at ? Object.keys(at).filter(k => this.raw[k] !== undefined && !this.#same(k, at)) : [] }
-  /** Whether the receiver is set exactly as this preset says. */
-  #fits(p) {
-    const v = fitTop(p.tuning.values), e = Object.keys(v)
+  /** Whether the receiver is set exactly as this preset says. With `heard`, settings the receiver never reports are left out. */
+  #fits(p, heard) {
+    const v = fitTop(p.tuning.values), e = Object.keys(v).filter(k => !heard || this.raw[k] !== undefined)
     return e.length > 0 && e.every(k => this.#same(k, v))
       && (!p.tuning.mode || p.tuning.mode === this.#mode || (p.tuning.mode === 'AUTO' && this.#mode === 'STEREO'))
   }
@@ -409,10 +433,13 @@ class Store {
   get activePreset() {
     if (!this.connected) return
     const { used, usedOn } = this.prefs; if (used && (!usedOn || usedOn === this.preset) && this.presets.some(p => p.id === used)) return used
-    // Several can fit at once, because the 2.1 preset sets very little. The one that says the most wins.
-    const on = this.presets.filter(p => this.#fits(p))
+    return this.#bestFit()?.id
+  }
+  /** Several can fit at once, because the 2.1 preset sets very little. The one that says the most wins. */
+  #bestFit(heard) {
+    const on = this.presets.filter(p => this.#fits(p, heard))
     const size = p => Object.keys(p.tuning.values).length
-    return on.reduce((a, b) => a && size(a) >= size(b) ? a : b, undefined)?.id
+    return on.reduce((a, b) => a && size(a) >= size(b) ? a : b, undefined)
   }
   /** True when the highlighted preset no longer sounds exactly as saved. */
   adjusted(p) {

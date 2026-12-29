@@ -1,7 +1,7 @@
 {
   "name": "home-cinema",
   "productName": "Home Cinema",
-  "version": "2.8.0",
+  "version": "2.8.1",
   "description": "Tune a home theatre receiver from a 3D room",
   "author": "Home Cinema",
   "private": true,

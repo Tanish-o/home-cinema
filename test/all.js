@@ -1,7 +1,7 @@
 // Runs every test file side by side, each with its own pretend receiver address, then prints the results one file at a time.
 // Only Windows can give each file its own address, so a Mac runs them one after another. So does GitHub, whose computers are too slow for three at once.
 const { spawn, spawnSync } = require('child_process'), path = require('path'), win = process.platform === 'win32', together = win && !process.env.CI, LIMIT = 6 * 60000
-const files = ['controls.js', 'sharing.js', 'layout.js', 'clarity.js', 'audyssey.js', 'equaliser.js', 'seating.js', 'presets.js', 'edits.js', 'seats.mjs', 'merge.mjs'].filter(f => require('fs').existsSync(path.join(__dirname, f)))
+const files = ['controls.js', 'sharing.js', 'layout.js', 'clarity.js', 'audyssey.js', 'equaliser.js', 'seating.js', 'presets.js', 'edits.js', 'together.js', 'seats.mjs', 'merge.mjs'].filter(f => require('fs').existsSync(path.join(__dirname, f)))
 const one = (f, i) => new Promise(done => {
   const t = Date.now(), env = together ? { ...process.env, PRETEND_HOST: '127.0.0.' + (i + 2) } : process.env
   const c = spawn(process.execPath, [path.join(__dirname, f)], { env, stdio: ['ignore', 'pipe', 'pipe'] }); let text = ''
