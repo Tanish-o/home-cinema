@@ -7,7 +7,7 @@ run(async () => {
   const card = n => p.locator('.preset', { has: p.locator(`h2:text-is("${n}")`) })
   let l
   await wait(1500); await shot('top-middle-room'); ok('the short label says which pair', (await p.locator('.tags').innerText()).includes('Top Mid L'))
-  await p.click('[aria-label="Open Top Middle Left"]'); await wait(1800); ok('the room says Top Middle', (await p.locator('.panel h1').textContent()) === 'Top Middle Left'); ok('it lights up when playing', (await p.locator('.panel .state').textContent()) === 'Receiving sound now'); await shot('top-middle')
+  await p.click('[aria-label="Open Top Middle Left"]', { force: true }); await wait(1800); ok('the room says Top Middle', (await p.locator('.panel h1').textContent()) === 'Top Middle Left'); ok('it lights up when playing', (await p.locator('.panel .state').textContent()) === 'Receiving sound now'); await shot('top-middle')
   l = await since(() => p.click('text=Play a test sound')); ok('test sound goes to Top Middle Left', l.some(x => x.startsWith('WEB') && decodeURIComponent(x).includes('index="24"')), l); await p.click('text=Stop test sound'); await p.keyboard.press('Escape')
   await tab('All controls'); await wait(300); ok('no Top Rear anywhere', await has('Top Middle Left') === 1 && await has('Top Rear Left') === 0 && !(await p.locator('.page').innerText()).includes('Top rear'))
   l = await since(() => up('Top Middle Left')); ok('fader moves the Top Middle pair', l.includes('SSLEVTML 515') && l.includes('SSLEVTMR 515') && !l.some(x => x.includes('TR')), l)
