@@ -8,8 +8,10 @@ run(async () => {
   const reset = async n => { await card(n).getByLabel('More for').click(); await p.click('.menu >> text=Reset to default…'); await p.click('dialog >> text="Reset"') }
   let l
   await tab('Presets'); await since(() => use('90s Film Songs')); await p.hover('.preset.on .pill.strong'); await wait(300); ok('Playing stays lit under the mouse', (await p.locator('.preset.on .pill.strong').evaluate(e => getComputedStyle(e).backgroundImage)).includes('gradient'))
-  await tab('All controls'); ok('says what is playing', (await strip().innerText()).includes('90s Film Songs') && await strip().getByText('Save changes').isDisabled()); const top = (await p.locator(sub).boundingBox()).y
-  await since(async () => { await press(treble); await press(sub, 'ArrowUp') }); ok('notices adjustments', (await strip().innerText()).includes('not saved yet')); ok('nothing jumps', Math.abs((await p.locator(sub).boundingBox()).y - top) < 2); await shot('edits-strip')
+  await tab('All controls'); ok('says what is playing', (await strip().innerText()).includes('90s Film Songs') && await strip().getByText('Save changes').isDisabled()); 
+  // Measured from the strip, because a small window scrolls to the slider being used.
+  const below = async () => (await p.locator(sub).boundingBox()).y - (await strip().boundingBox()).y, top = await below()
+  await since(async () => { await press(treble); await press(sub, 'ArrowUp') }); ok('notices adjustments', (await strip().innerText()).includes('not saved yet')); ok('nothing jumps', Math.abs(await below() - top) < 2, [top, await below()]); await shot('edits-strip')
   // A built-in preset
   await strip().getByText('Save changes').click(); await wait(700); ok('saves into a built-in preset', songs()?.values.PSTRE === '53' && songs().values.SSLEVSW === '485' && songs().mode === 'AUTO', songs()); ok('only what it held or what was moved', Object.keys(songs().values).length === 10, songs())
   ok('then plays as saved', (await strip().innerText()).includes('Playing as saved')); await tab('Presets'); ok('the card says so', (await card('90s Film Songs').innerText()).includes('Changed by you') && await p.locator('.preset.on').count() === 1); await shot('edits-card')

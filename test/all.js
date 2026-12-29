@@ -1,3 +1,4 @@
+// On GitHub, what failed is also shown on the page of the run, where nobody needs to sign in to read it.
 // Runs every test file side by side, each with its own pretend receiver address, then prints the results one file at a time.
 // Only Windows can give each file its own address, so a Mac runs them one after another. So does GitHub, whose computers are too slow for three at once.
 const { spawn, spawnSync } = require('child_process'), path = require('path'), win = process.platform === 'win32', together = win && !process.env.CI, LIMIT = 6 * 60000
@@ -8,7 +9,7 @@ const one = (f, i) => new Promise(done => {
   for (const s of [c.stdout, c.stderr]) s.setEncoding('utf8').on('data', d => { text += d })
   // A stuck file is stopped, with everything it opened, so it can never hold up the rest. "exit" rather than "close": a window left behind can keep the output open.
   const stuck = setTimeout(() => { text += `\nFAIL took longer than ${LIMIT / 60000} minutes and was stopped`; if (win) spawnSync('taskkill', ['/pid', String(c.pid), '/T', '/F']); else c.kill('SIGKILL') }, LIMIT)
-  c.on('exit', async n => { clearTimeout(stuck); await new Promise(r => setTimeout(r, 300)); const code = n ?? 1; console.log(`\n== ${f} (${Math.round((Date.now() - t) / 1000)} s): ${code ? 'FAILED' : 'passed'}\n${text.trim()}`); done(code) })
+  c.on('exit', async n => { clearTimeout(stuck); await new Promise(r => setTimeout(r, 300)); const code = n ?? 1; console.log(`\n== ${f} (${Math.round((Date.now() - t) / 1000)} s): ${code ? 'FAILED' : 'passed'}\n${text.trim()}`); if (code && process.env.GITHUB_ACTIONS) console.log(`::error title=${f}::${(text.split('\n').filter(l => l.startsWith('FAIL') || l.startsWith('NOTE')).join('\n') || text.trim().slice(-600)).slice(0, 1500).replace(/%/g, '%25').replace(/\r/g, '').replace(/\n/g, '%0A')}`); done(code) })
 })
 ;(async () => {
   let codes = []
