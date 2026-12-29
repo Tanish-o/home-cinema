@@ -12,9 +12,17 @@ export const Ch = ({ k, label, ...p }) => <Choice {...p} value={store.raw[k] || 
 const modes = [['DOLBY DIGITAL', 'Dolby Movie', 'Full surround and height', 'film'], ['DTS SURROUND', 'DTS Movie', 'Another surround style', 'sparkles', 'DTS'], ['AURO3D', 'Auro-3D', 'Tall, airy sound', 'cube', 'Auro'], ['MCH STEREO', 'Party', 'Same music everywhere', 'party'], ['STEREO', 'Stereo', 'Best for most music', 'music'], ['PURE DIRECT', 'Pure', 'Untouched, front speakers', 'leaf']]
 const isMode = c => { const m = store.raw.MS || ''; return c === 'DOLBY DIGITAL' ? m.startsWith('DOLBY') && !m.includes('NEURAL') : c === 'DTS SURROUND' ? m.includes('DTS') || m.includes('NEURAL') : c === 'AURO3D' ? m.startsWith('AURO') : m === c }
 
+/** Which preset is playing, with a way to keep or drop what was adjusted. Always the same height, so sliders never jump. */
+export function NowPlaying() {
+  const id = store.activePreset, p = id && store.presets.find(x => x.id === id); if (!p || store.compareHold) return null
+  const moved = store.adjusted(p)
+  return <div class="card nowplaying"><span class="badge"><Icon n={p.icon} size={18} /></span><div><b>{p.name}</b><small>{moved ? 'Adjusted, not saved yet' : 'Playing as saved'}</small></div>
+    <Pill strong icon="check" text="Save changes" disabled={!moved} onClick={() => store.saveChanges(p)} /><Pill icon="retry" text="Back to saved" disabled={!moved} onClick={() => store.apply(p)} /></div>
+}
 export function AllControls() {
   const r = store.raw, tone = r['PSTONE CTRL'] === 'ON'
   return <div class="page">
+    <NowPlaying />
     <Card title="Speaker mixer" hint="Drag any fader. Double-click one to set it to 0. A lit dot means sound is going to that speaker now.">
       <div class="mixer">{speakers.map(s => { const v = store.level(s), here = store.present(s); return <div key={s.id} class={(here ? '' : 'faded ') + (s.sub ? 'teal' : '')} inert={!here} title={here ? s.job : 'Turned off in this preset'}><output>{dB(v).replace(' dB', '')}</output><Fader value={v} min={-12} max={12} marks={[12, 6, 0, -6, -12]} label={s.name} text={dB(v)} teal={s.sub} change={x => store.setLevel(s, x)} /><i class={'lamp' + (store.playing(s) ? ' on' : '')} /><span>{s.short}</span></div> })}</div>
       <Switch title="Move left and right together" on={store.prefs.linkPairs} change={v => store.pref('linkPairs', v)} /></Card>
@@ -69,7 +77,7 @@ export function Live() {
   const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
   return <div class="page">
     <div class="facts">{facts.map(([t, v, i]) => <div key={t} class="card fact"><Icon n={i} size={21} /><div><small>{t}</small><b title={v}>{v}</b></div></div>)}</div>
-    <LiveEQ />
+    <NowPlaying /><LiveEQ />
     <Card title="What your room sounds like now" hint="Heard through this computer's microphone, so talking and noise nearby show up too. Nothing is recorded.">
       {meter.running ? <Spectrum /> : <div class="micoff"><Icon n="mic" size={36} /><p>{meter.denied ? 'Microphone access is off. Turn it on, then start again.' : meter.missing ? "This computer doesn't have a microphone the app can use." : 'Let the app hear the room to see bass, voices and treble move live.'}</p><div>{meter.denied && <Pill icon="gear" text="Open microphone settings" onClick={() => window.hc.openMicSettings()} />}<Pill strong icon="mic" text="Start live view" onClick={() => meter.start(() => store.changed())} /></div></div>}</Card>
     <div class="cols live"><Card title="Speakers" hint="Lit means the receiver is sending it sound."><div class="lamps">{speakers.map(s => { const on = store.playing(s); return <div key={s.id} class={(on ? 'on ' : '') + (s.sub ? 'teal' : '')}><Icon n="speaker" size={18} /><div><b>{s.short}</b><small>{!store.present(s) ? 'Off' : on ? dB(store.level(s)) : 'Quiet'}</small></div></div> })}</div></Card>
@@ -101,19 +109,20 @@ export function Presets() {
     <div class="actions"><Pill strong icon="plus" text="Save the current sound" onClick={() => { setName(''); setDlg('new') }} /><Pill icon="file" text="Add from a file" onClick={() => store.importPreset()} /><Pill icon="wave" text="Add an Audyssey file" title="An .ady file from the Audyssey MultEQ Editor app" onClick={() => store.openAudyssey()} /><span /><Pill icon="drive" text="Back up the whole receiver" onClick={() => store.backup()} /></div>
     <div class="presets">{store.presets.map(p => {
       const on = p.id === active, act = f => () => { setMenu(null); f() }
-      return <section key={p.id} class={'card preset' + (on ? ' on' : '')}>
-        <div class="head"><span class="badge"><Icon n={p.icon} size={20} /></span><div><h2>{p.name}</h2><small>{p.note}</small></div>
+      return <section key={p.id} class={'card preset' + (on ? ' on' : '')} aria-current={on ? 'true' : undefined}>
+        <div class="head"><span class="badge"><Icon n={p.icon} size={20} /></span><div><h2>{p.name}</h2><small>{store.changedByYou(p) && <em>Changed by you. </em>}{p.note}</small></div>
           <div class="more"><button class="round" aria-label={'More for ' + p.name} aria-expanded={menu === p.id} onClick={() => setMenu(menu === p.id ? null : p.id)}><Icon n="more" /></button>
-            {menu === p.id && <div class="menu">{!p.builtIn && <><button onClick={act(() => setDlg({ over: p }))}>Replace with the current sound…</button><button onClick={act(() => { setName(p.name); setDlg({ rename: p }) })}>Rename…</button></>}<button onClick={act(() => store.exportPreset(p))}>Save as a file…</button>{!p.builtIn && <><hr /><button class="danger" onClick={act(() => setDlg({ del: p }))}>Delete…</button></>}</div>}</div></div>
+            {menu === p.id && <div class="menu">{!p.builtIn && <><button onClick={act(() => setDlg({ over: p }))}>Replace with the current sound…</button><button onClick={act(() => { setName(p.name); setDlg({ rename: p }) })}>Rename…</button></>}{store.changedByYou(p) && <button onClick={act(() => setDlg({ reset: p }))}>Reset to default…</button>}<button onClick={act(() => store.exportPreset(p))}>Save as a file…</button>{!p.builtIn && <><hr /><button class="danger" onClick={act(() => setDlg({ del: p }))}>Delete…</button></>}</div>}</div></div>
         <div class="shape" aria-hidden="true">{speakers.filter(s => !s.back).map(s => { const n = number(fitTop(p.tuning.values)[s.level]), v = n === null ? 0 : n - 50; return <span key={s.id} class={s.sub ? 'teal' : ''} title={`${s.name} ${dB(v)}`}><i class={v < 0 ? 'low' : ''} style={{ height: Math.min(20, Math.abs(v) * 2.4) + 'px' }} /></span> })}</div>
-        <div class="btns"><Pill strong={on} icon={on ? 'check' : 'play'} text={on ? 'Playing' : 'Use this'} onClick={() => !on && store.apply(p)} />{(!on || store.compareHold) && <Pill icon="swap" text={store.compareHold ? 'Back to mine' : 'Compare'} onClick={() => store.compare(p)} />}</div></section>
+        <div class="btns"><Pill strong={on} icon={on ? 'check' : 'play'} text={on ? 'Playing' : 'Use this'} onClick={() => !on && store.apply(p)} />{on && !store.compareHold && store.adjusted(p) && <><Pill icon="ok" text="Save changes" onClick={() => store.saveChanges(p)} /><Pill icon="retry" text="Back to saved" title="Something was adjusted since you chose this preset" onClick={() => store.apply(p)} /></>}{(!on || store.compareHold) && <Pill icon="swap" text={store.compareHold ? 'Back to mine' : 'Compare'} onClick={() => store.compare(p)} />}</div></section>
     })}</div>
     {!store.presets.length && <div class="card micoff"><Icon n="layers" size={36} /><p>No presets yet. Open Home Cinema on the other computer at home and its presets will appear here, or save the current sound.</p></div>}
     <small>A sound preset stores loudness, bass handover, distances, room correction and tone. Volume and input stay as they are. A preset saved in Stereo also switches to Stereo.</small>
     {store.audyssey && <AudysseySheet a={store.audyssey} />}
     {dlg === 'new' && <Modal title="Save the current sound" close={close}><form onSubmit={e => { e.preventDefault(); if (same?.builtIn) return; store.savePreset(name, icon); close() }}>{field}{same && <small class="warn">{same.builtIn ? 'That name belongs to a preset that comes with the app. Please choose another.' : `You already have “${same.name}”. Saving replaces it with the current sound.`}</small>}<div class="iconpick">{choices.map((i, n) => <button type="button" key={i} class={i === icon ? 'on' : ''} aria-label={iconWords[n]} aria-pressed={i === icon} onClick={() => setIcon(i)}><Icon n={i} /></button>)}</div><div class="ends"><button type="button" class="plain" onClick={close}>Cancel</button><button class="plain go" disabled={same?.builtIn}>{same && !same.builtIn ? 'Replace' : 'Save'}</button></div></form></Modal>}
     {dlg?.rename && <Modal title="Rename preset" close={close}><form onSubmit={e => { e.preventDefault(); store.rename(dlg.rename, name); close() }}>{field}<div class="ends"><button type="button" class="plain" onClick={close}>Cancel</button><button class="plain go">Rename</button></div></form></Modal>}
-    {dlg?.over && <Ask title={`Replace “${dlg.over.name}”?`} text="It will hold the sound that's playing now. The sound saved in it before will be gone." yes="Replace" act={() => store.overwrite(dlg.over)} close={close} />}
+    {dlg?.over && <Ask title={`Replace “${dlg.over.name}”?`} text="It will hold the sound that's playing now. “Reset to default” in its menu brings back how it first was." yes="Replace" act={() => store.overwrite(dlg.over)} close={close} />}
+    {dlg?.reset && <Ask title={`Reset “${dlg.reset.name}”?`} text="It goes back to how it first was. The changes you saved in it will be gone." yes="Reset" act={() => store.resetPreset(dlg.reset)} close={close} />}
     {dlg?.del && <Ask danger title={`Delete “${dlg.del.name}”?`} text="This can't be undone. The sound playing now won't change." yes="Delete" act={() => store.remove(dlg.del)} close={close} />}
   </div>
 }
