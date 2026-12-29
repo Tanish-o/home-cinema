@@ -25,7 +25,11 @@ exports.open = async ({ dir = 'data', empty, extra } = {}) => {
   let closing = false; const close = a.close.bind(a); a.close = () => { closing = true; return close() }
   a.process().once('exit', (code, signal) => { if (!closing) console.log(`NOTE the ${dir} window closed early at ${new Date().toLocaleTimeString()} (code ${code}, signal ${signal}). Code 0 usually means someone closed it.`) })
   p.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver|swiftshader/i.test(m.text())) errs.push(m.text().slice(0, 300)) }); p.on('pageerror', e => errs.push('PAGE ' + e.message))
-  await p.waitForSelector('.who i.ok', { timeout: 30000 }); await p.waitForTimeout(1500)
+  // GitHub's computers have no graphics card, so starting can take much longer there. If it never connects, say what the window showed.
+  const began = Date.now(); await p.waitForSelector('.who i.ok', { timeout: process.env.CI ? 90000 : 30000 }).catch(async e => {
+    const seen = await Promise.race([p.evaluate(() => document.visibilityState + ', shows: ' + (document.body.innerText.replace(/\s+/g, ' ').slice(0, 200) || 'nothing')), new Promise(r => setTimeout(r, 5000, 'the window does not answer'))]).catch(x => x.message)
+    throw new Error(`the ${dir} window did not connect in ${Math.round((Date.now() - began) / 1000)} s (${seen}). Errors: ${errs.join(' / ').slice(0, 300) || 'none'}. ${e.message.split('\n')[0]}`)
+  }); await p.waitForTimeout(1500)
   return { a, p, errs, data, shot: n => p.screenshot({ path: path.join(out, n + '.png') }) }
 }
 /** Counts checks and sets the result of the whole script. */

@@ -1,9 +1,11 @@
 // Two people with the app open at once. The pretend receiver announces nothing to the other app, which is the worst case.
 const { open, receiver, checks, run } = require('./lib')
 run(async () => {
-  const c = checks(), ok = c.ok, r = await receiver(), sent = r.sent, A = await open({ dir: 'two-a' }), B = await open({ dir: 'two-b' })
+  const c = checks(), ok = c.ok, r = await receiver(), sent = r.sent, A = await open({ dir: 'two-a' })
+  // Leave the 3D room first: drawing it without a graphics card, as on GitHub, leaves too little for the second window to start.
+  await A.p.click('nav >> text=All controls'); const B = await open({ dir: 'two-b' })
   const tab = (x, t) => x.p.click(`nav >> text=${t}`).then(() => x.p.waitForTimeout(300)), press = (x, sel, k) => x.p.focus(sel).then(() => x.p.keyboard.press(k)), val = (x, l) => x.p.locator(`[aria-label="${l}"]`).first().getAttribute('aria-valuenow'), card = (x, n) => x.p.locator('.preset', { has: x.p.locator(`h2:text-is("${n}")`) })
-  const until = async f => { const t = Date.now(); while (Date.now() - t < 14000) { if (await f()) return true; await B.p.waitForTimeout(250) } return false }, lit = (x, n) => card(x, n).evaluate(e => e.classList.contains('on')), on = (x, t) => x.p.locator('.choice', { hasText: 'Heavy' }).first().locator(`text="${t}"`).getAttribute('aria-checked')
+  const until = async f => { const t = Date.now(); while (Date.now() - t < (process.env.CI ? 40000 : 14000)) { if (await f()) return true; await B.p.waitForTimeout(250) } return false }, lit = (x, n) => card(x, n).evaluate(e => e.classList.contains('on')), on = (x, t) => x.p.locator('.choice', { hasText: 'Heavy' }).first().locator(`text="${t}"`).getAttribute('aria-checked')
   await tab(A, 'All controls'); await tab(B, 'All controls'); const was = await val(B, 'Centre')
   await press(A, '.fader[aria-label="Centre"]', 'ArrowUp'); await A.p.locator('.choice', { hasText: 'Heavy' }).first().locator('text="Heavy"').click(); await A.p.click('text=Tone control'); await A.p.waitForTimeout(300); await press(A, '.track[aria-label="Bass"]', 'ArrowRight')
   ok('a speaker level shows on the other app', await until(async () => await val(B, 'Centre') !== was && await val(B, 'Centre') === await val(A, 'Centre')), [was, await val(A, 'Centre'), await val(B, 'Centre')])
