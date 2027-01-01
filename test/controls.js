@@ -5,6 +5,7 @@ run(async () => {
   const wait = ms => p.waitForTimeout(ms), tab = t => p.click(`nav >> text=${t}`), since = async f => { const n = sent().length; await f(); await wait(500); return sent().slice(n) }
   const toast = () => p.locator('.toast').textContent({ timeout: 1500 }).catch(() => ''), out = l => p.locator(`.dial:has(.track[aria-label="${l}"]) output`).first().textContent()
   let l
+  ok('shows the version', (await p.locator('.who').innerText()).includes('Version ' + require('../package.json').version))
   l = await since(async () => { await p.focus('[aria-label="Volume"][role=slider]'); await p.keyboard.press('ArrowRight') }); ok('volume step', l.includes('MV405'), l)
   const v = await p.locator('[aria-label="Volume"][role=slider]').boundingBox()
   l = await since(() => p.mouse.click(v.x + v.width - 1, v.y + v.height / 2)); ok('volume stops at the 75 limit', l.at(-1) === 'MV75', l)

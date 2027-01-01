@@ -28,11 +28,11 @@ function App() {
   const go = t => { if (t !== 'theatre') store.selected = null; store.pref('tab', t) }
   if (!store.ready) return null
   return <div class={'app ' + (store.mac ? 'mac' : 'win')}>
-    <header class="topbar"><div class="who"><i class={store.connected ? 'ok' : ''} />{store.connected ? 'Marantz Cinema 50' : 'Not connected'}</div>
+    <header class="topbar"><div class="who"><i class={store.connected ? 'ok' : ''} />{store.connected ? 'Marantz Cinema 50' : 'Not connected'}<small>Version {store.version}</small></div>
       <nav>{tabs.map(([id, t, i]) => <button key={id} class={tab === id ? 'on' : ''} aria-current={tab === id ? 'page' : undefined} onClick={() => go(id)}><Icon n={i} size={15} />{t}</button>)}</nav>
       <div class="right"><span>Speaker preset</span><Choice options={[['1', '1'], ['2', '2']]} value={store.preset} change={v => store.selectPreset(v)} /><button class="round" aria-label="Settings" title="Settings" onClick={() => setSettings(true)}><Icon n="gear" size={17} /></button></div></header>
     {store.preset2Locked && <div class="banner"><Icon n="lock" size={14} /><span>Preset 2 is protected, so its sound can't be changed by accident.</span><button class="plain" onClick={() => store.pref('protect2', false)}>Unlock</button></div>}
-    {store.update && <div class="banner"><Icon n="ok" size={14} /><span>A new version is ready. It installs when you close the app.</span><button class="plain" onClick={() => window.hc.installUpdate()}>Restart now</button></div>}
+    {store.update && <div class="banner"><Icon n="ok" size={14} /><span>Version {store.update} is ready. It installs when you close the app.</span><button class="plain" onClick={() => window.hc.installUpdate()}>Restart now</button></div>}
     <main>{tab === 'theatre' ? <Theatre key={store.roomKey} /> : tab === 'seats' ? <Seats /> : tab === 'clarity' ? <Clarity /> : tab === 'all' ? <AllControls /> : tab === 'live' ? <Live /> : <Presets />}
       {!store.connected && <div class="offline"><div class="glass"><Icon n="off" size={42} /><h1>{store.everConnected ? 'Lost the receiver' : 'Looking for your Marantz…'}</h1><p>Check that the receiver is plugged in and on the same Wi-Fi as this computer. If you're asked whether to allow the app on your network, choose Allow.</p><div><Pill strong icon="retry" text="Try again" onClick={() => store.reconnect()} /><Pill icon="network" text="Change address" onClick={() => setSettings(true)} /></div></div></div>}</main>
     <footer inert={!store.connected}>

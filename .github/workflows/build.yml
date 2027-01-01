@@ -68,7 +68,7 @@ jobs:
           retention-days: 7
   publish:
     name: Publish if the version is new
-    needs: [windows, mac]
+    needs: windows
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions: { contents: write, actions: read }
@@ -78,7 +78,6 @@ jobs:
       - id: go
         run: |
           gh run download "$GITHUB_RUN_ID" -n installer -D out
-          gh run download "$GITHUB_RUN_ID" -n mac -D out
           V=$(sed -n 's/^version: //p' out/latest.yml)
           if gh release view "v$V" >/dev/null 2>&1; then echo "Version $V is already published. Nothing to do."; exit 0; fi
           BEFORE=$(gh release view --json tagName -q .tagName || true)
@@ -104,9 +103,22 @@ jobs:
           powershell -NoProfile -Command "Start-Process (Get-Item old/*.exe).FullName -ArgumentList '/S' -Wait"
           APP=$(find "$(cygpath "$LOCALAPPDATA")/Programs" -name "Home Cinema.exe" | head -1)
           APP_UNDER_TEST=$(cygpath -w "$APP") node test/update.js "$WANT"
+  # Apart from Windows, because GitHub sometimes has no Mac free. If this is missed, run the failed job again.
+  publish-mac:
+    name: Add the Mac version
+    needs: [publish, mac]
+    runs-on: ubuntu-latest
+    permissions: { contents: write, actions: read }
+    env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+    steps:
+      - run: |
+          gh run download "$GITHUB_RUN_ID" -n mac -D out
+          V=$(sed -n 's/^version: //p' out/latest-mac.yml)
+          if gh release view "v$V" --json assets -q '.assets[].name' | grep -qx latest-mac.yml; then echo "Already there."; exit 0; fi
+          gh release upload "v$V" out/*
   update-mac:
     name: Check an older Mac copy updates itself
-    needs: publish
+    needs: [publish, publish-mac]
     if: needs.publish.outputs.version != '' && needs.publish.outputs.before != ''
     runs-on: macos-latest
     timeout-minutes: 20
